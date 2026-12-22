@@ -5,6 +5,8 @@ un SVG, sa feuille CSS est pilotée par `data-phase`, et l'état du tour lui vie
 du slot. Deux choses qu'un simple personnage ne fait pas : un état d'attente
 quand la session attend une réponse de ta part, et une réaction au clic.
 
+[Read this README in English](README.md)
+
 <img width="490" height="366" alt="dsh-chan-demo" src="https://github.com/user-attachments/assets/87ba08b4-23b0-466e-8c8c-c9d070ca572c" />
 
 
@@ -118,8 +120,27 @@ bundle à `enabled: false` (l'entrée disparaît alors du slot). Vérifier avec
 `plugin_manager list_bundles`, puis réactiver avec
 `plugin_manager set_bundle target=@local/deepseek-chan enabled=true`.
 
+## Compatibilité
+
+Testée avec DSH `0.2.2-rc.3`, client web, profil desktop. Le bundle est
+uniquement côté client : il ne lit aucun contenu de session, n'ajoute aucun
+outil et ne fait aucune requête réseau.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `index.js` | moitié Host vide ; existe pour que le bundle puisse être patché |
+| `client.js` | le personnage SVG, sa feuille de style et l'enregistrement des slots |
+| `cordis.patch.yml` | la ligne d'insertion |
+| `locale/*.json` | les phrases de caresse par langue |
+| `icon.svg` | l'icône du plugin |
+
 ## Pistes non implémentées
 
-- Jauge de profondeur qui se remplit avec la durée du tour.
 - Cadence de la queue liée au flux de tokens plutôt qu'au booléen « ça tourne ».
 - Variantes de robe par workspace ou par preset d'agent.
+
+## Licence
+
+MIT.

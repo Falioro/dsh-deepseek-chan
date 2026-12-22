@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "DeepSeek Chan, a chibi whale-maid under the composer, whose mood follows the session turn.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Falioro/dsh-deepseek-chan.git"
+  },
+  "homepage": "https://github.com/Falioro/dsh-deepseek-chan#readme",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
