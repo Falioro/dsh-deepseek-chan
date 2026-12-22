@@ -1,5 +1,8 @@
 # DeepSeek Chan
 
+[![CI](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml/badge.svg)](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 DeepSeek Chan, la chibi baleine-maid, vit sous le compositeur. Le personnage est
 un SVG, sa feuille CSS est pilotée par `data-phase`, et l'état du tour lui vient
 du slot. Deux choses qu'un simple personnage ne fait pas : un état d'attente
@@ -126,12 +129,26 @@ Testée avec DSH `0.2.2-rc.3`, client web, profil desktop. Le bundle est
 uniquement côté client : il ne lit aucun contenu de session, n'ajoute aucun
 outil et ne fait aucune requête réseau.
 
+## Développement
+
+Les modules sources vivent dans `src/` et sont compilés sans dépendance vers le
+bundle classique `client.js` attendu par DSH :
+
+```bash
+npm run build        # régénère client.js depuis src/*.js
+npm run build:check  # vérifie que client.js est à jour
+npm test             # lance la suite node:test (unitaire + sandbox VM)
+```
+
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `index.js` | moitié Host vide ; existe pour que le bundle puisse être patché |
-| `client.js` | le personnage SVG, sa feuille de style et l'enregistrement des slots |
+| `client.js` | bundle généré en script classique chargé par DSH |
+| `src/*.js` | sources modulaires (`constants`, `styles`, `svg`, `audio`, `components`, `plugin`) |
+| `scripts/build-client.mjs` | bundler sans dépendance générant `client.js` |
+| `tests/deepseek-chan.test.mjs` | tests unitaires, audio, CSS, manifeste et sandbox VM |
 | `cordis.patch.yml` | la ligne d'insertion |
 | `locale/*.json` | les phrases de caresse par langue |
 | `icon.svg` | l'icône du plugin |

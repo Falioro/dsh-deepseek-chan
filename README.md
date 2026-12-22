@@ -1,5 +1,8 @@
 # DeepSeek Chan
 
+[![CI](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml/badge.svg)](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A chibi whale-maid who lives under the composer. Her mood follows the session
 turn: asleep when nothing runs, awake while the model works, attentive when the
 session is waiting on you, cheering when the turn ends.
@@ -125,12 +128,26 @@ Tested against DSH `0.2.2-rc.3`, web client, desktop profile. The bundle is
 client-only: it reads no session content, adds no tool, and makes no network
 request.
 
+## Development
+
+Source modules live in `src/` and compile with zero dependencies into the
+classic-script `client.js` bundle expected by DSH:
+
+```bash
+npm run build        # regenerate client.js from src/*.js
+npm run build:check  # verify client.js is up to date
+npm test             # run node:test suite (unit + VM sandbox)
+```
+
 ## Files
 
 | File | Role |
 |---|---|
 | `index.js` | empty Host half; exists so the bundle can be patched in |
-| `client.js` | the SVG character, stylesheet, and slot registrations |
+| `client.js` | generated classic-script bundle loaded by DSH |
+| `src/*.js` | modular sources (`constants`, `styles`, `svg`, `audio`, `components`, `plugin`) |
+| `scripts/build-client.mjs` | zero-dependency bundler generating `client.js` |
+| `tests/deepseek-chan.test.mjs` | unit, audio, CSS, manifest, and VM sandbox tests |
 | `cordis.patch.yml` | the insert row |
 | `locale/*.json` | pet phrases per language |
 | `icon.svg` | plugin icon |
