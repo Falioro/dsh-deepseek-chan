@@ -110,8 +110,13 @@ export function whaleMark(h) {
  * coordinates live in a 120x120 view box.
  */
 export function createArt(h) {
+  // The SVG tree is 100% static; CSS handles all phase visibility and motion.
+  // Cache the React element tree per `h` instance to avoid recreating 167 VNodes
+  // on every re-render.
+  let cached = null
   return function art() {
-    return h(
+    if (cached !== null) return cached
+    cached = h(
       'svg',
       {
         className: 'chan-art',
@@ -525,5 +530,6 @@ export function createArt(h) {
         h('path', { className: 'chan-sparkle chan-sparkle-d', d: star(24, 50, 3), fill: '#FFD54A' }),
       ),
     )
+    return cached
   }
 }
