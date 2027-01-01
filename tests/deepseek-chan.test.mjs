@@ -868,9 +868,11 @@ test('drag-and-drop: 6 snap zones, persistence, Alt+click home, and SpotOverlay 
   assert.equal(normalizeSpot('bogus'), 'dock')
   assert.equal(normalizeSpot('top-left'), 'top-left')
   const rects = getSpotRects(1280, 720, null)
-  assert.equal(nearestSpot(40, 60, rects), 'top-left')
-  assert.equal(nearestSpot(1200, 180, rects), 'top-right')
-  assert.equal(nearestSpot(640, 700, rects), 'dock')
+  assert.ok(rects['top-left'].left >= 160, 'top-left should clear the left sidebar')
+  assert.ok(rects['top-right'].top >= 240, 'top-right should clear the right Environment/Sub-agents card')
+  assert.equal(nearestSpot(rects['top-left'].left + 20, rects['top-left'].top + 20, rects), 'top-left')
+  assert.equal(nearestSpot(rects['top-right'].left + 20, rects['top-right'].top + 20, rects), 'top-right')
+  assert.equal(nearestSpot(rects.dock.left + 20, rects.dock.top + 20, rects), 'dock')
 
   const { win } = createMockAudioWindow()
   win.innerWidth = 1280

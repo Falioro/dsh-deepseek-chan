@@ -57,8 +57,9 @@ export function createSpotStore(win = null) {
   let state = {
     spot: readSpot(),
     sessionId: null,
-    dragging: null, // { x, y, hoverSpot, outfit, phase } | null
+    dragging: null, // { x, y, hoverSpot, outfit, phase, fat } | null
     dockRect: null,
+    layout: null, // { composerRect, leftInset, rightTopY } | null
     lastLanded: null, // { at, heavy } | null
   }
   const listeners = new Set()
@@ -111,11 +112,24 @@ export function createSpotStore(win = null) {
     emit()
   }
 
-  const setDockRect = (dockRect) => {
+  const setDockRect = (dockRect, layout = null) => {
     if (!dockRect) return
     const prev = state.dockRect
-    if (prev && Math.abs(prev.top - dockRect.top) < 2 && Math.abs(prev.right - dockRect.right) < 2) return
-    state = { ...state, dockRect }
+    const prevL = state.layout
+    const sameDock =
+      prev &&
+      Math.abs(prev.left - dockRect.left) < 2 &&
+      Math.abs(prev.top - dockRect.top) < 2 &&
+      Math.abs(prev.width - dockRect.width) < 2
+    const sameLayout =
+      !layout ||
+      (prevL &&
+        prevL.leftInset === layout.leftInset &&
+        prevL.rightTopY === layout.rightTopY &&
+        Math.abs((prevL.composerRect?.top ?? 0) - (layout.composerRect?.top ?? 0)) < 2 &&
+        Math.abs((prevL.composerRect?.right ?? 0) - (layout.composerRect?.right ?? 0)) < 2)
+    if (sameDock && sameLayout) return
+    state = { ...state, dockRect, layout: layout || state.layout }
     emit()
   }
 
@@ -549,9 +563,74 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       [],
     )
 
+    const measureChrome = (el) => {
+      try {
+        const w = Number(win?.innerWidth) || 1280
+        const doc = win?.document
+        const dockEl =
+          el ||
+          doc?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
+        const dockRect =
+          dockEl && typeof dockEl.getBoundingClientRect === 'function'
+            ? dockEl.getBoundingClientRect()
+            : null
+        const cleanDock =
+          dockRect && dockRect.height > 0
+            ? { left: dockRect.left, top: dockRect.top, right: dockRect.right, bottom: dockRect.bottom, width: dockRect.width, height: dockRect.height }
+            : store.getSnapshot().dockRect
+
+        // Best-effort measure composer box (parent row above the dock), left sidebar, and right card.
+        let composerRect = null
+        let leftInset = null
+        let rightTopY = null
+        const textarea = doc?.querySelector?.('textarea, [contenteditable="true"]')
+        if (textarea && typeof textarea.getBoundingClientRect === 'function') {
+          let box = textarea
+          for (let i = 0; i < 4 && box?.parentElement; i += 1) {
+            const br = box.parentElement.getBoundingClientRect()
+            if (br.width > 300 && br.width < w * 0.72 && br.height >= 48 && br.height <= 220) {
+              box = box.parentElement
+            } else {
+              break
+            }
+          }
+          const cr = box.getBoundingClientRect()
+          if (cr.width > 200) {
+            composerRect = { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom }
+          }
+        }
+        const asideLeft = doc?.querySelector?.('nav, aside')
+        if (asideLeft && typeof asideLeft.getBoundingClientRect === 'function') {
+          const lr = asideLeft.getBoundingClientRect()
+          if (lr.left <= 20 && lr.width >= 140 && lr.width <= 360) leftInset = Math.round(lr.right + 16)
+        }
+        if (leftInset === null && composerRect) {
+          leftInset = composerRect.left > 260 ? Math.min(240, Math.round(composerRect.left * 0.45)) : 20
+        }
+        // Check rightmost fixed/sidebar card height so top-right sits neatly below it.
+        const cards = doc?.querySelectorAll?.('aside, section, [class*="sidebar"], [class*="panel"]')
+        if (cards) {
+          for (const node of cards) {
+            if (typeof node.getBoundingClientRect !== 'function') continue
+            const r = node.getBoundingClientRect()
+            if (r.right >= w - 40 && r.top < 120 && r.height > 40 && r.height < 420 && r.width < 380) {
+              rightTopY = Math.max(rightTopY || 0, Math.round(r.bottom + 18))
+            }
+          }
+        }
+        if (cleanDock) {
+          store.setDockRect(cleanDock, { composerRect, leftInset, rightTopY })
+        }
+      } catch {
+        /* ignore DOM measurement errors */
+      }
+    }
+
     const onPointerDown = (event) => {
       if (!event || event.button !== 0 || event.shiftKey || event.altKey) return
       if (typeof win?.addEventListener !== 'function') return
+      const target = event.currentTarget
+      const pointerId = event.pointerId
       const startX = event.clientX
       const startY = event.clientY
       let moved = false
@@ -560,7 +639,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       const getRects = () => {
         const w = Number(win?.innerWidth) || 1280
         const hgt = Number(win?.innerHeight) || 720
-        return getSpotRects(w, hgt, store.getSnapshot().dockRect)
+        const snap = store.getSnapshot()
+        return getSpotRects(w, hgt, snap.dockRect, snap.layout)
       }
 
       const onMove = (moveEvt) => {
@@ -570,6 +650,14 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         if (!moved) {
           moved = true
           setIsDragging(true)
+          measureChrome(store.getSnapshot().spot === 'dock' ? target : null)
+          try {
+            if (target && typeof target.setPointerCapture === 'function' && pointerId !== undefined) {
+              target.setPointerCapture(pointerId)
+            }
+          } catch {
+            /* ignore pointer capture errors */
+          }
         }
         const rects = getRects()
         lastHover = nearestSpot(moveEvt.clientX, moveEvt.clientY, rects)
@@ -583,10 +671,23 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         })
       }
 
+      const onEscape = (keyEvt) => {
+        if (keyEvt && keyEvt.key === 'Escape') finish(true)
+      }
+
       const finish = (cancelled) => {
         win.removeEventListener('pointermove', onMove)
         win.removeEventListener('pointerup', onUp)
         win.removeEventListener('pointercancel', onCancel)
+        win.removeEventListener('blur', onCancel)
+        win.removeEventListener('keydown', onEscape)
+        try {
+          if (target && typeof target.releasePointerCapture === 'function' && pointerId !== undefined) {
+            target.releasePointerCapture(pointerId)
+          }
+        } catch {
+          /* ignore */
+        }
         dragCleanupRef.current = null
         if (moved) {
           suppressClickRef.current = true
@@ -606,6 +707,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       win.addEventListener('pointermove', onMove)
       win.addEventListener('pointerup', onUp)
       win.addEventListener('pointercancel', onCancel)
+      win.addEventListener('blur', onCancel)
+      win.addEventListener('keydown', onEscape)
     }
 
     const pet = (event) => {
@@ -830,7 +933,16 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         const el = win?.document?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
         if (el && typeof el.getBoundingClientRect === 'function') {
           const r = el.getBoundingClientRect()
-          if (r && r.height > 0) store.setDockRect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+          if (r && r.height > 0) {
+            store.setDockRect({
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            })
+          }
         }
       } catch {
         /* ignore DOM measurement errors */
@@ -852,7 +964,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
     const w = Number(win?.innerWidth) || 1280
     const hgt = Number(win?.innerHeight) || 720
-    const rects = getSpotRects(w, hgt, snap.dockRect)
+    const rects = getSpotRects(w, hgt, snap.dockRect, snap.layout)
 
     if (!snap.dragging && snap.spot === 'dock') return null
 

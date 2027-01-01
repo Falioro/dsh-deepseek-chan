@@ -119,30 +119,46 @@ export const SPOTS = [
 /** Normalize a stored spot name, defaulting safely to `dock`. */
 export const normalizeSpot = (value) => (SPOTS.includes(value) ? value : 'dock')
 
-/** Return viewport rectangles for all 6 snap zones based on window size. */
-export function getSpotRects(width = 1280, height = 720, dockRect = null) {
+/**
+ * Return viewport rectangles for all 6 snap zones based on live window size and
+ * measured DSH chrome bounds (`dockRect`, `composerRect`, `leftEdge`, `rightTop`).
+ */
+export function getSpotRects(width = 1280, height = 720, dockRect = null, layout = null) {
   const w = Number.isFinite(width) && width > 0 ? width : 1280
   const h = Number.isFinite(height) && height > 0 ? height : 720
-  const sideW = Math.max(120, Math.min(250, Math.round(w * 0.19)))
-  const sideH = 140
-  const compRight =
-    dockRect && Number.isFinite(dockRect.right)
-      ? Math.max(20, Math.min(w - 120, w - dockRect.right))
-      : Math.max(20, Math.round(w * 0.24))
-  const compBottom =
-    dockRect && Number.isFinite(dockRect.top)
-      ? Math.max(120, Math.min(h - 140, h - dockRect.top + 88))
-      : 158
+  const sideW = Math.max(120, Math.min(220, Math.round(w * 0.14)))
+  const sideH = 132
+
+  // Clear left sidebar (~224 px in DSH desktop) and right Environment/Sub-agents card (~240 px tall).
+  const leftInset = Number.isFinite(layout?.leftInset) ? Math.max(20, layout.leftInset) : Math.min(240, Math.round(w * 0.135))
+  const rightTopY = Number.isFinite(layout?.rightTopY) ? Math.max(48, layout.rightTopY) : 256
+  const rightW = Math.max(120, Math.min(210, Math.round(w * 0.135)))
+
+  const dockW = dockRect && Number.isFinite(dockRect.width) && dockRect.width > 0 ? dockRect.width : 96
+  const dockH = dockRect && Number.isFinite(dockRect.height) && dockRect.height > 0 ? dockRect.height : 92
+  const dockLeft = dockRect && Number.isFinite(dockRect.left) ? dockRect.left : w / 2 - dockW / 2
+  const dockTop = dockRect && Number.isFinite(dockRect.top) ? dockRect.top : h - dockH - 8
+
+  const compRect = layout?.composerRect
+  const compLeft =
+    compRect && Number.isFinite(compRect.right)
+      ? Math.max(leftInset, Math.min(w - rightW - 112, compRect.right - 102))
+      : Math.max(leftInset, Math.min(w - rightW - 112, dockLeft + dockW + 14))
+  const compTop =
+    compRect && Number.isFinite(compRect.top)
+      ? Math.max(48, compRect.top - 96)
+      : Math.max(48, dockTop - 168)
+
   return {
-    dock: { left: w / 2 - 64, top: h - 98, width: 128, height: 92 },
-    'composer-top-right': { left: w - compRight - 96, top: h - compBottom - 96, width: 96, height: 96 },
-    'top-left': { left: 20, top: 44, width: sideW, height: sideH },
-    'bottom-left': { left: 20, top: Math.max(200, h - 130 - sideH), width: sideW, height: sideH },
-    'top-right': { left: w - 20 - Math.min(210, sideW), top: 142, width: Math.min(210, sideW), height: 132 },
+    dock: { left: dockLeft, top: dockTop, width: dockW, height: dockH },
+    'composer-top-right': { left: compLeft, top: compTop, width: 96, height: 96 },
+    'top-left': { left: leftInset, top: 68, width: sideW, height: sideH },
+    'bottom-left': { left: leftInset, top: Math.max(230, h - 140 - sideH), width: sideW, height: sideH },
+    'top-right': { left: w - 20 - rightW, top: Math.min(rightTopY, h - 300), width: rightW, height: sideH },
     'bottom-right': {
-      left: w - 20 - Math.min(210, sideW),
-      top: Math.max(280, h - 140 - sideH),
-      width: Math.min(210, sideW),
+      left: w - 20 - rightW,
+      top: Math.max(rightTopY + sideH + 24, h - 140 - sideH),
+      width: rightW,
       height: sideH,
     },
   }

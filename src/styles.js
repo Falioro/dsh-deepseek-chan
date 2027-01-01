@@ -4,7 +4,7 @@ export const CSS = `
 .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
 .chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:grab; pointer-events:auto; touch-action:none; }
 .chan-hit:active { cursor:grabbing; }
-.chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; filter:drop-shadow(0 10px 20px rgba(0,0,0,.42)); }
+.chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; opacity:0.25; }
 .chan-root[data-dragging="on"] .chan-body { animation:chan-float 1.2s ease-in-out infinite; }
 .chan-root[data-landing="normal"] .chan-body { animation:chan-land .42s cubic-bezier(.22,1,.36,1); }
 .chan-root[data-landing="heavy"] .chan-body { animation:chan-heavy-land .56s cubic-bezier(.22,1,.36,1); }
@@ -12,14 +12,14 @@ export const CSS = `
 /* Floating overlay positions & snap zone guides during left-click drag. */
 .chan-overlay-layer { position:fixed; inset:0; pointer-events:none; z-index:40; }
 .chan-floating { position:fixed; pointer-events:none; z-index:42; transition:left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }
-.chan-floating[data-dragging="on"] { transition:none; }
+.chan-floating[data-dragging="on"] { transition:none; z-index:50; filter:drop-shadow(0 12px 24px rgba(0,0,0,.48)); }
 .chan-drop-zone {
   position:fixed; border-radius:16px;
   border:2px dashed rgba(114, 196, 250, .55);
   background:rgba(61, 144, 230, .09);
-  display:flex; align-items:center; justify-content:center;
-  font:600 11.5px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color:#A6DFFF; pointer-events:none;
+  display:flex; align-items:flex-end; justify-content:center; padding-bottom:8px;
+  font:600 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color:#A6DFFF; pointer-events:none; white-space:nowrap;
   transition:border-color .14s ease, background .14s ease, box-shadow .14s ease;
 }
 .chan-drop-zone[data-home="on"] { border-color:rgba(255, 213, 74, .65); background:rgba(255, 213, 74, .07); color:#FFE48A; }

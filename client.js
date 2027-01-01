@@ -133,30 +133,46 @@ window.__ModuleLoader__.load({
     /** Normalize a stored spot name, defaulting safely to `dock`. */
     const normalizeSpot = (value) => (SPOTS.includes(value) ? value : 'dock')
 
-    /** Return viewport rectangles for all 6 snap zones based on window size. */
-    function getSpotRects(width = 1280, height = 720, dockRect = null) {
+    /**
+     * Return viewport rectangles for all 6 snap zones based on live window size and
+     * measured DSH chrome bounds (`dockRect`, `composerRect`, `leftEdge`, `rightTop`).
+     */
+    function getSpotRects(width = 1280, height = 720, dockRect = null, layout = null) {
       const w = Number.isFinite(width) && width > 0 ? width : 1280
       const h = Number.isFinite(height) && height > 0 ? height : 720
-      const sideW = Math.max(120, Math.min(250, Math.round(w * 0.19)))
-      const sideH = 140
-      const compRight =
-        dockRect && Number.isFinite(dockRect.right)
-          ? Math.max(20, Math.min(w - 120, w - dockRect.right))
-          : Math.max(20, Math.round(w * 0.24))
-      const compBottom =
-        dockRect && Number.isFinite(dockRect.top)
-          ? Math.max(120, Math.min(h - 140, h - dockRect.top + 88))
-          : 158
+      const sideW = Math.max(120, Math.min(220, Math.round(w * 0.14)))
+      const sideH = 132
+
+      // Clear left sidebar (~224 px in DSH desktop) and right Environment/Sub-agents card (~240 px tall).
+      const leftInset = Number.isFinite(layout?.leftInset) ? Math.max(20, layout.leftInset) : Math.min(240, Math.round(w * 0.135))
+      const rightTopY = Number.isFinite(layout?.rightTopY) ? Math.max(48, layout.rightTopY) : 256
+      const rightW = Math.max(120, Math.min(210, Math.round(w * 0.135)))
+
+      const dockW = dockRect && Number.isFinite(dockRect.width) && dockRect.width > 0 ? dockRect.width : 96
+      const dockH = dockRect && Number.isFinite(dockRect.height) && dockRect.height > 0 ? dockRect.height : 92
+      const dockLeft = dockRect && Number.isFinite(dockRect.left) ? dockRect.left : w / 2 - dockW / 2
+      const dockTop = dockRect && Number.isFinite(dockRect.top) ? dockRect.top : h - dockH - 8
+
+      const compRect = layout?.composerRect
+      const compLeft =
+        compRect && Number.isFinite(compRect.right)
+          ? Math.max(leftInset, Math.min(w - rightW - 112, compRect.right - 102))
+          : Math.max(leftInset, Math.min(w - rightW - 112, dockLeft + dockW + 14))
+      const compTop =
+        compRect && Number.isFinite(compRect.top)
+          ? Math.max(48, compRect.top - 96)
+          : Math.max(48, dockTop - 168)
+
       return {
-        dock: { left: w / 2 - 64, top: h - 98, width: 128, height: 92 },
-        'composer-top-right': { left: w - compRight - 96, top: h - compBottom - 96, width: 96, height: 96 },
-        'top-left': { left: 20, top: 44, width: sideW, height: sideH },
-        'bottom-left': { left: 20, top: Math.max(200, h - 130 - sideH), width: sideW, height: sideH },
-        'top-right': { left: w - 20 - Math.min(210, sideW), top: 142, width: Math.min(210, sideW), height: 132 },
+        dock: { left: dockLeft, top: dockTop, width: dockW, height: dockH },
+        'composer-top-right': { left: compLeft, top: compTop, width: 96, height: 96 },
+        'top-left': { left: leftInset, top: 68, width: sideW, height: sideH },
+        'bottom-left': { left: leftInset, top: Math.max(230, h - 140 - sideH), width: sideW, height: sideH },
+        'top-right': { left: w - 20 - rightW, top: Math.min(rightTopY, h - 300), width: rightW, height: sideH },
         'bottom-right': {
-          left: w - 20 - Math.min(210, sideW),
-          top: Math.max(280, h - 140 - sideH),
-          width: Math.min(210, sideW),
+          left: w - 20 - rightW,
+          top: Math.max(rightTopY + sideH + 24, h - 140 - sideH),
+          width: rightW,
           height: sideH,
         },
       }
@@ -363,7 +379,7 @@ window.__ModuleLoader__.load({
     .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
     .chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:grab; pointer-events:auto; touch-action:none; }
     .chan-hit:active { cursor:grabbing; }
-    .chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; filter:drop-shadow(0 10px 20px rgba(0,0,0,.42)); }
+    .chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; opacity:0.25; }
     .chan-root[data-dragging="on"] .chan-body { animation:chan-float 1.2s ease-in-out infinite; }
     .chan-root[data-landing="normal"] .chan-body { animation:chan-land .42s cubic-bezier(.22,1,.36,1); }
     .chan-root[data-landing="heavy"] .chan-body { animation:chan-heavy-land .56s cubic-bezier(.22,1,.36,1); }
@@ -371,14 +387,14 @@ window.__ModuleLoader__.load({
     /* Floating overlay positions & snap zone guides during left-click drag. */
     .chan-overlay-layer { position:fixed; inset:0; pointer-events:none; z-index:40; }
     .chan-floating { position:fixed; pointer-events:none; z-index:42; transition:left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }
-    .chan-floating[data-dragging="on"] { transition:none; }
+    .chan-floating[data-dragging="on"] { transition:none; z-index:50; filter:drop-shadow(0 12px 24px rgba(0,0,0,.48)); }
     .chan-drop-zone {
       position:fixed; border-radius:16px;
       border:2px dashed rgba(114, 196, 250, .55);
       background:rgba(61, 144, 230, .09);
-      display:flex; align-items:center; justify-content:center;
-      font:600 11.5px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
-      color:#A6DFFF; pointer-events:none;
+      display:flex; align-items:flex-end; justify-content:center; padding-bottom:8px;
+      font:600 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color:#A6DFFF; pointer-events:none; white-space:nowrap;
       transition:border-color .14s ease, background .14s ease, box-shadow .14s ease;
     }
     .chan-drop-zone[data-home="on"] { border-color:rgba(255, 213, 74, .65); background:rgba(255, 213, 74, .07); color:#FFE48A; }
@@ -2510,8 +2526,9 @@ window.__ModuleLoader__.load({
       let state = {
         spot: readSpot(),
         sessionId: null,
-        dragging: null, // { x, y, hoverSpot, outfit, phase } | null
+        dragging: null, // { x, y, hoverSpot, outfit, phase, fat } | null
         dockRect: null,
+        layout: null, // { composerRect, leftInset, rightTopY } | null
         lastLanded: null, // { at, heavy } | null
       }
       const listeners = new Set()
@@ -2564,11 +2581,24 @@ window.__ModuleLoader__.load({
         emit()
       }
 
-      const setDockRect = (dockRect) => {
+      const setDockRect = (dockRect, layout = null) => {
         if (!dockRect) return
         const prev = state.dockRect
-        if (prev && Math.abs(prev.top - dockRect.top) < 2 && Math.abs(prev.right - dockRect.right) < 2) return
-        state = { ...state, dockRect }
+        const prevL = state.layout
+        const sameDock =
+          prev &&
+          Math.abs(prev.left - dockRect.left) < 2 &&
+          Math.abs(prev.top - dockRect.top) < 2 &&
+          Math.abs(prev.width - dockRect.width) < 2
+        const sameLayout =
+          !layout ||
+          (prevL &&
+            prevL.leftInset === layout.leftInset &&
+            prevL.rightTopY === layout.rightTopY &&
+            Math.abs((prevL.composerRect?.top ?? 0) - (layout.composerRect?.top ?? 0)) < 2 &&
+            Math.abs((prevL.composerRect?.right ?? 0) - (layout.composerRect?.right ?? 0)) < 2)
+        if (sameDock && sameLayout) return
+        state = { ...state, dockRect, layout: layout || state.layout }
         emit()
       }
 
@@ -3002,9 +3032,74 @@ window.__ModuleLoader__.load({
           [],
         )
 
+        const measureChrome = (el) => {
+          try {
+            const w = Number(win?.innerWidth) || 1280
+            const doc = win?.document
+            const dockEl =
+              el ||
+              doc?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
+            const dockRect =
+              dockEl && typeof dockEl.getBoundingClientRect === 'function'
+                ? dockEl.getBoundingClientRect()
+                : null
+            const cleanDock =
+              dockRect && dockRect.height > 0
+                ? { left: dockRect.left, top: dockRect.top, right: dockRect.right, bottom: dockRect.bottom, width: dockRect.width, height: dockRect.height }
+                : store.getSnapshot().dockRect
+
+            // Best-effort measure composer box (parent row above the dock), left sidebar, and right card.
+            let composerRect = null
+            let leftInset = null
+            let rightTopY = null
+            const textarea = doc?.querySelector?.('textarea, [contenteditable="true"]')
+            if (textarea && typeof textarea.getBoundingClientRect === 'function') {
+              let box = textarea
+              for (let i = 0; i < 4 && box?.parentElement; i += 1) {
+                const br = box.parentElement.getBoundingClientRect()
+                if (br.width > 300 && br.width < w * 0.72 && br.height >= 48 && br.height <= 220) {
+                  box = box.parentElement
+                } else {
+                  break
+                }
+              }
+              const cr = box.getBoundingClientRect()
+              if (cr.width > 200) {
+                composerRect = { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom }
+              }
+            }
+            const asideLeft = doc?.querySelector?.('nav, aside')
+            if (asideLeft && typeof asideLeft.getBoundingClientRect === 'function') {
+              const lr = asideLeft.getBoundingClientRect()
+              if (lr.left <= 20 && lr.width >= 140 && lr.width <= 360) leftInset = Math.round(lr.right + 16)
+            }
+            if (leftInset === null && composerRect) {
+              leftInset = composerRect.left > 260 ? Math.min(240, Math.round(composerRect.left * 0.45)) : 20
+            }
+            // Check rightmost fixed/sidebar card height so top-right sits neatly below it.
+            const cards = doc?.querySelectorAll?.('aside, section, [class*="sidebar"], [class*="panel"]')
+            if (cards) {
+              for (const node of cards) {
+                if (typeof node.getBoundingClientRect !== 'function') continue
+                const r = node.getBoundingClientRect()
+                if (r.right >= w - 40 && r.top < 120 && r.height > 40 && r.height < 420 && r.width < 380) {
+                  rightTopY = Math.max(rightTopY || 0, Math.round(r.bottom + 18))
+                }
+              }
+            }
+            if (cleanDock) {
+              store.setDockRect(cleanDock, { composerRect, leftInset, rightTopY })
+            }
+          } catch {
+            /* ignore DOM measurement errors */
+          }
+        }
+
         const onPointerDown = (event) => {
           if (!event || event.button !== 0 || event.shiftKey || event.altKey) return
           if (typeof win?.addEventListener !== 'function') return
+          const target = event.currentTarget
+          const pointerId = event.pointerId
           const startX = event.clientX
           const startY = event.clientY
           let moved = false
@@ -3013,7 +3108,8 @@ window.__ModuleLoader__.load({
           const getRects = () => {
             const w = Number(win?.innerWidth) || 1280
             const hgt = Number(win?.innerHeight) || 720
-            return getSpotRects(w, hgt, store.getSnapshot().dockRect)
+            const snap = store.getSnapshot()
+            return getSpotRects(w, hgt, snap.dockRect, snap.layout)
           }
 
           const onMove = (moveEvt) => {
@@ -3023,6 +3119,14 @@ window.__ModuleLoader__.load({
             if (!moved) {
               moved = true
               setIsDragging(true)
+              measureChrome(store.getSnapshot().spot === 'dock' ? target : null)
+              try {
+                if (target && typeof target.setPointerCapture === 'function' && pointerId !== undefined) {
+                  target.setPointerCapture(pointerId)
+                }
+              } catch {
+                /* ignore pointer capture errors */
+              }
             }
             const rects = getRects()
             lastHover = nearestSpot(moveEvt.clientX, moveEvt.clientY, rects)
@@ -3036,10 +3140,23 @@ window.__ModuleLoader__.load({
             })
           }
 
+          const onEscape = (keyEvt) => {
+            if (keyEvt && keyEvt.key === 'Escape') finish(true)
+          }
+
           const finish = (cancelled) => {
             win.removeEventListener('pointermove', onMove)
             win.removeEventListener('pointerup', onUp)
             win.removeEventListener('pointercancel', onCancel)
+            win.removeEventListener('blur', onCancel)
+            win.removeEventListener('keydown', onEscape)
+            try {
+              if (target && typeof target.releasePointerCapture === 'function' && pointerId !== undefined) {
+                target.releasePointerCapture(pointerId)
+              }
+            } catch {
+              /* ignore */
+            }
             dragCleanupRef.current = null
             if (moved) {
               suppressClickRef.current = true
@@ -3059,6 +3176,8 @@ window.__ModuleLoader__.load({
           win.addEventListener('pointermove', onMove)
           win.addEventListener('pointerup', onUp)
           win.addEventListener('pointercancel', onCancel)
+          win.addEventListener('blur', onCancel)
+          win.addEventListener('keydown', onEscape)
         }
 
         const pet = (event) => {
@@ -3283,7 +3402,16 @@ window.__ModuleLoader__.load({
             const el = win?.document?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
             if (el && typeof el.getBoundingClientRect === 'function') {
               const r = el.getBoundingClientRect()
-              if (r && r.height > 0) store.setDockRect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+              if (r && r.height > 0) {
+                store.setDockRect({
+                  left: r.left,
+                  top: r.top,
+                  right: r.right,
+                  bottom: r.bottom,
+                  width: r.width,
+                  height: r.height,
+                })
+              }
             }
           } catch {
             /* ignore DOM measurement errors */
@@ -3305,7 +3433,7 @@ window.__ModuleLoader__.load({
         const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
         const w = Number(win?.innerWidth) || 1280
         const hgt = Number(win?.innerHeight) || 720
-        const rects = getSpotRects(w, hgt, snap.dockRect)
+        const rects = getSpotRects(w, hgt, snap.dockRect, snap.layout)
 
         if (!snap.dragging && snap.spot === 'dock') return null
 
