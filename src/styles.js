@@ -6,36 +6,87 @@ export const CSS = `
 .chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .chan-art { display:block; overflow:visible; }
 
-/* Palettes: one outfit per session, so two tabs are told apart at a glance. */
+/* Palettes: one fully cohesive outfit per session, so two tabs are told apart at a glance. */
 .chan-root {
-  --chan-h0:#2A3572; --chan-h1:#3C4B92; --chan-h2:#5A75D0; --chan-h3:#A2C4FF;
-  --chan-b0:#232C5E; --chan-b1:#3A4A8C;
-  --chan-d0:#232C56; --chan-d1:#3A4780;
+  --chan-ink:#1C2544;
+  --chan-h0:#284685; --chan-h1:#3E6EBE; --chan-h2:#57A2E6; --chan-h3:#8DD8FB;
+  --chan-h-hi:#8FC8FF;
+  --chan-fin0:#263E74; --chan-fin1:#416AB2; --chan-belly:#CFE6F7;
+  --chan-tail0:#2A437A; --chan-tail1:#4D7EC7;
+  --chan-dress0:#1D284B; --chan-dress1:#2F4174; --chan-trim:#DEB872;
+  --chan-bow0:#3E8CE2; --chan-bow1:#72C4FA; --chan-bow-dark:#2457A0;
+  --chan-eye0:#172B59; --chan-eye1:#3D74D9; --chan-eye2:#A6DFFF;
+  --chan-mark:#2E5BC8; --chan-frill-shade:#CDDDF2; --chan-glow:#4D7BFF;
+  --chan-z:#7FA3F5; --chan-note:#4D82EB;
+  --chan-bubble-stroke:#8BB8FA; --chan-bubble-fill:#FFFFFF;
 }
 [data-outfit="abyss"] {
-  --chan-h0:#17303C; --chan-h1:#1F5568; --chan-h2:#2E93A8; --chan-h3:#9FE6E8;
-  --chan-b0:#14303C; --chan-b1:#245366;
-  --chan-d0:#182B3A; --chan-d1:#24475C;
+  --chan-ink:#122932;
+  --chan-h0:#16404D; --chan-h1:#216E80; --chan-h2:#36A8B8; --chan-h3:#96EEEC;
+  --chan-h-hi:#8EE8EE;
+  --chan-fin0:#163B48; --chan-fin1:#277082; --chan-belly:#C8EEF0;
+  --chan-tail0:#184250; --chan-tail1:#2E8898;
+  --chan-dress0:#132A35; --chan-dress1:#224656; --chan-trim:#DCC686;
+  --chan-bow0:#2596A8; --chan-bow1:#6EE0E6; --chan-bow-dark:#186472;
+  --chan-eye0:#123442; --chan-eye1:#2A8EA3; --chan-eye2:#ACF4F0;
+  --chan-mark:#1F788A; --chan-frill-shade:#C7E3E6; --chan-glow:#2EB5C4;
+  --chan-z:#5CC4CE; --chan-note:#2FA2B2;
+  --chan-bubble-stroke:#7EDEE3;
 }
 [data-outfit="ice"] {
-  --chan-h0:#2A4A74; --chan-h1:#4C7FB0; --chan-h2:#93C9EA; --chan-h3:#EAF7FF;
-  --chan-b0:#25405E; --chan-b1:#4A7BA6;
-  --chan-d0:#23384F; --chan-d1:#46688A;
+  --chan-ink:#243854;
+  --chan-h0:#3D628C; --chan-h1:#6495C7; --chan-h2:#98C6EB; --chan-h3:#E3F4FF;
+  --chan-h-hi:#D8EEFF;
+  --chan-fin0:#3A5E87; --chan-fin1:#6C9CCC; --chan-belly:#EAF5FD;
+  --chan-tail0:#416894; --chan-tail1:#7CB0DE;
+  --chan-dress0:#243957; --chan-dress1:#3E5E88; --chan-trim:#CBD9EC;
+  --chan-bow0:#5E9AD6; --chan-bow1:#A0D4FC; --chan-bow-dark:#3B6FA6;
+  --chan-eye0:#1F3D66; --chan-eye1:#5492D4; --chan-eye2:#D0EEFF;
+  --chan-mark:#4A81BA; --chan-frill-shade:#D3E3F5; --chan-glow:#8AC4FA;
+  --chan-z:#87B9EC; --chan-note:#5D98D4;
+  --chan-bubble-stroke:#A7D5FA;
 }
 [data-outfit="sakura"] {
-  --chan-h0:#43263F; --chan-h1:#6E3A63; --chan-h2:#B5708F; --chan-h3:#FFD5E2;
-  --chan-b0:#3A2036; --chan-b1:#63375A;
-  --chan-d0:#33202F; --chan-d1:#523347;
+  --chan-ink:#381F36;
+  --chan-h0:#5C2F57; --chan-h1:#904D7D; --chan-h2:#CC7FA7; --chan-h3:#FFD8E8;
+  --chan-h-hi:#FCC6DE;
+  --chan-fin0:#552C52; --chan-fin1:#955582; --chan-belly:#FCE5EF;
+  --chan-tail0:#61335C; --chan-tail1:#B46894;
+  --chan-dress0:#382036; --chan-dress1:#5C3455; --chan-trim:#E9C486;
+  --chan-bow0:#CE6496; --chan-bow1:#FFAED2; --chan-bow-dark:#913A66;
+  --chan-eye0:#421E40; --chan-eye1:#AA5486; --chan-eye2:#FFD4E8;
+  --chan-mark:#994A78; --chan-frill-shade:#EDD3DF; --chan-glow:#E882B4;
+  --chan-z:#D487B2; --chan-note:#C45D91;
+  --chan-bubble-stroke:#F2A8C9;
 }
+
+.chan-ink { stroke:var(--chan-ink); }
+.chan-ink-fill { fill:var(--chan-ink); }
 .chan-h0 { stop-color:var(--chan-h0); }
 .chan-h1 { stop-color:var(--chan-h1); }
 .chan-h2 { stop-color:var(--chan-h2); }
 .chan-h3 { stop-color:var(--chan-h3); }
-.chan-b0 { stop-color:var(--chan-b0); }
-.chan-b1 { stop-color:var(--chan-b1); }
-.chan-d0 { stop-color:var(--chan-d0); }
-.chan-d1 { stop-color:var(--chan-d1); }
-.chan-ink { stroke:var(--chan-h0); }
+.chan-h-hi { fill:var(--chan-h-hi); }
+.chan-fin0 { stop-color:var(--chan-fin0); }
+.chan-fin1 { stop-color:var(--chan-fin1); }
+.chan-belly { fill:var(--chan-belly); }
+.chan-belly-stroke { stroke:var(--chan-belly); }
+.chan-tail0 { stop-color:var(--chan-tail0); }
+.chan-tail1 { stop-color:var(--chan-tail1); }
+.chan-dress0 { stop-color:var(--chan-dress0); }
+.chan-dress1 { stop-color:var(--chan-dress1); }
+.chan-trim { stroke:var(--chan-trim); }
+.chan-trim-fill { fill:var(--chan-trim); }
+.chan-bow0 { fill:var(--chan-bow0); }
+.chan-bow1 { fill:var(--chan-bow1); }
+.chan-bow-dark { fill:var(--chan-bow-dark); }
+.chan-q-stroke { stroke:var(--chan-bow0); }
+.chan-eye0 { stop-color:var(--chan-eye0); }
+.chan-eye1 { stop-color:var(--chan-eye1); }
+.chan-eye2 { stop-color:var(--chan-eye2); }
+.chan-mark { fill:var(--chan-mark); stroke:var(--chan-mark); }
+.chan-frill-shade { fill:var(--chan-frill-shade); }
+.chan-glow-stop { stop-color:var(--chan-glow); }
 
 /* Depth gauge, tucked against her left side while the turn dives. */
 .chan-depth {
@@ -52,10 +103,10 @@ export const CSS = `
 }
 .chan-depth-fill {
   position:absolute; left:0; right:0; bottom:0;
-  background:linear-gradient(to top, #6E96F5, #BFD8FF);
+  background:linear-gradient(to top, var(--chan-bow0), var(--chan-h3));
   transition:height .9s linear;
 }
-.chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:rgba(255,255,255,.22); }
+.chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:rgba(255,255,255,.28); }
 .chan-depth-text {
   font:600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   color:var(--dsw-alias-label-secondary); padding-bottom:1px; white-space:nowrap;
@@ -76,22 +127,34 @@ export const CSS = `
 @media (max-width: 520px) { .chan-depth { display:none; } }
 
 /* Faces: every expression is drawn, the phase picks which one is visible. */
-.chan-eyes-open, .chan-eyes-closed, .chan-eyes-happy,
-.chan-mouth-smile, .chan-mouth-sing { opacity:0; transition:opacity .16s linear; }
+.chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+.chan-brows-calm, .chan-brows-wait,
+.chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet {
+  opacity:0; transition:opacity .16s linear;
+}
 [data-phase="sleep"] .chan-eyes-closed,
 [data-phase="wake"] .chan-eyes-open,
 [data-phase="work"] .chan-eyes-open,
 [data-phase="wait"] .chan-eyes-open,
-[data-phase="cheer"] .chan-eyes-happy { opacity:1; }
-[data-phase="sleep"] .chan-mouth-smile,
+[data-phase="cheer"] .chan-eyes-cheer { opacity:1; }
+[data-phase="wake"] .chan-brows-calm,
+[data-phase="work"] .chan-brows-calm,
+[data-phase="wait"] .chan-brows-wait { opacity:1; }
+[data-phase="sleep"] .chan-mouth-sleep,
 [data-phase="wake"] .chan-mouth-smile,
 [data-phase="work"] .chan-mouth-smile,
 [data-phase="wait"] .chan-mouth-smile,
 [data-phase="cheer"] .chan-mouth-sing { opacity:1; }
-[data-pet="on"] .chan-eyes-open { opacity:0; }
-[data-pet="on"] .chan-eyes-happy { opacity:1; }
-[data-pet="on"] .chan-mouth-smile { opacity:0; }
-[data-pet="on"] .chan-mouth-sing { opacity:1; }
+[data-pet="on"] .chan-eyes-open,
+[data-pet="on"] .chan-eyes-closed,
+[data-pet="on"] .chan-eyes-cheer,
+[data-pet="on"] .chan-brows-calm,
+[data-pet="on"] .chan-brows-wait,
+[data-pet="on"] .chan-mouth-smile,
+[data-pet="on"] .chan-mouth-sleep,
+[data-pet="on"] .chan-mouth-sing { opacity:0; }
+[data-pet="on"] .chan-eyes-happy,
+[data-pet="on"] .chan-mouth-pet { opacity:1; }
 
 /* Body motion, one pose per phase. */
 [data-phase="sleep"] .chan-body { animation:chan-breathe 3.6s ease-in-out infinite; }
@@ -110,9 +173,11 @@ export const CSS = `
 [data-phase="cheer"] .chan-hairback { animation:chan-sway 1.6s ease-in-out infinite; }
 
 /* Effects: each group belongs to a phase. */
-.chan-z { fill:none; stroke:#A9BBFF; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
-.chan-bubble { fill:#FFFFFF; fill-opacity:.26; stroke:#E3EDFF; stroke-width:1.1; }
-.chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles { opacity:0; transition:opacity .2s linear; }
+.chan-z { fill:none; stroke:var(--chan-z); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.chan-bubble { fill:var(--chan-bubble-fill); fill-opacity:.48; stroke:var(--chan-bubble-stroke); stroke-width:1.25; }
+.chan-note-fill { fill:var(--chan-note); }
+.chan-note-stroke { fill:none; stroke:var(--chan-note); stroke-width:1.7; stroke-linecap:round; }
+.chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts { opacity:0; transition:opacity .2s linear; }
 [data-phase="sleep"] .chan-zzz { opacity:1; }
 [data-phase="sleep"] .chan-z { animation:chan-drift 2.8s ease-in-out infinite; }
 [data-phase="sleep"] .chan-z2 { animation-delay:.9s; }
@@ -135,14 +200,19 @@ export const CSS = `
 [data-phase="cheer"] .chan-sparkle-b { animation-delay:.3s; }
 [data-phase="cheer"] .chan-sparkle-c { animation-delay:.6s; }
 [data-phase="cheer"] .chan-sparkle-d { animation-delay:.9s; }
+[data-pet="on"] .chan-hearts { opacity:1; }
+[data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
+[data-pet="on"] .chan-heart-b { animation-delay:.16s; }
 
-/* Hands: only the celebration moves them. */
+/* Hands: resting in sleep/wake/work, raised arm in wait, raised cheering arms in cheer. */
+.chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up { transition:opacity .18s linear; }
+.chan-arms-cheer, .chan-hand-up { opacity:0; }
+[data-phase="wait"] .chan-arm-r { opacity:0; }
+[data-phase="wait"] .chan-hand-up { opacity:1; }
+[data-phase="cheer"] .chan-arms-rest { opacity:0; }
+[data-phase="cheer"] .chan-arms-cheer { opacity:1; }
 [data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
 [data-phase="cheer"] .chan-hand-r { animation:chan-clap-r .56s ease-in-out infinite; }
-.chan-hand-r { transition:opacity .18s linear; }
-.chan-hand-up { opacity:0; transition:opacity .18s linear; }
-[data-phase="wait"] .chan-hand-r { opacity:0; }
-[data-phase="wait"] .chan-hand-up { opacity:1; }
 
 @keyframes chan-breathe {
   0%, 100% { transform:translateY(0); }
@@ -204,13 +274,18 @@ export const CSS = `
   0%, 100% { opacity:0; transform:translate(0, 1.5px); }
   45%, 60% { opacity:1; transform:translate(0, -1.5px); }
 }
+@keyframes chan-heart {
+  0%   { opacity:0; transform:translateY(3px); }
+  25%  { opacity:1; }
+  100% { opacity:0; transform:translateY(-8px); }
+}
 @keyframes chan-clap-l {
   0%, 100%   { transform:translate(0, 0); }
-  45%, 55%   { transform:translate(5.5px, -1px); }
+  45%, 55%   { transform:translate(2.2px, -3.2px); }
 }
 @keyframes chan-clap-r {
   0%, 100%   { transform:translate(0, 0); }
-  45%, 55%   { transform:translate(-5.5px, -1px); }
+  45%, 55%   { transform:translate(-2.2px, -3.2px); }
 }
 @keyframes chan-fade-in {
   from { opacity:0; transform:translateY(2px); }
@@ -219,8 +294,8 @@ export const CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
-  .chan-q, .chan-sparkle, .chan-hand-l, .chan-hand-r, .chan-chip,
+  .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
   .chan-depth-fill { animation:none; transition:none; }
-  .chan-bubble, .chan-note, .chan-sparkle { opacity:0; }
+  .chan-bubble, .chan-note, .chan-sparkle, .chan-heart { opacity:0; }
 }
 `

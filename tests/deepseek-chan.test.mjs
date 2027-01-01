@@ -18,7 +18,7 @@ import {
   statusOf,
 } from '../src/constants.js'
 import { CSS } from '../src/styles.js'
-import { createArt, star } from '../src/svg.js'
+import { createArt, heart, star } from '../src/svg.js'
 import { apply as hostApply } from '../index.js'
 import { buildClientSource } from '../scripts/build-client.mjs'
 
@@ -151,14 +151,22 @@ test('constants: depthFillPercent clamps cleanly', () => {
   assert.equal(depthFillPercent(999), 100)
 })
 
-test('svg: star path and art tree render without errors', () => {
+test('svg: star and heart paths and scoped art trees render without errors', () => {
   const pathStr = star(10, 20, 5)
   assert.match(pathStr, /^M10 15 .* Z$/)
+  const heartStr = heart(20, 20, 6)
+  assert.match(heartStr, /^M20 .* Z$/)
   const React = createMockReact()
-  const tree = createArt(React.createElement)()
+  const art = createArt(React.createElement)
+  const tree = art()
   assert.equal(tree.type, 'svg')
   assert.equal(tree.props.className, 'chan-art')
   assert.equal(tree.props.viewBox, '0 0 120 120')
+  const scoped = art('tab-2')
+  const serialized = JSON.stringify(scoped)
+  assert.ok(serialized.includes('"id":"tab-2-hair"'))
+  assert.ok(serialized.includes('url(#tab-2-hair)'))
+  assert.ok(!serialized.includes('url(#chan-hair)'))
 })
 
 test('audio: muted by default, toggles, chimes with two notes, respects cooldown', () => {
@@ -213,12 +221,15 @@ test('audio: resilient when localStorage and AudioContext throw', () => {
   assert.equal(ctrl.chime(), false)
 })
 
-test('styles: covers every phase, outfit, and reduced-motion comma fix', () => {
+test('styles: covers every phase, outfit, expression, and reduced-motion comma fix', () => {
   for (const phase of Object.values(PHASE)) {
     assert.ok(CSS.includes(`[data-phase="${phase}"]`), `missing phase selector ${phase}`)
   }
   for (const outfit of ['abyss', 'ice', 'sakura']) {
     assert.ok(CSS.includes(`[data-outfit="${outfit}"]`), `missing outfit selector ${outfit}`)
+  }
+  for (const token of ['.chan-eyes-cheer', '.chan-mouth-pet', '.chan-hearts', '.chan-arms-cheer', '--chan-ink']) {
+    assert.ok(CSS.includes(token), `missing style token ${token}`)
   }
   assert.ok(
     CSS.includes('.chan-chip,\n  .chan-depth-fill'),

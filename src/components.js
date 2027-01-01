@@ -79,6 +79,20 @@ export function createComponents(React, { CSS, art, audio }) {
     )
   }
 
+  // Fallback counter for environments where React.useId is absent.
+  let nextArtId = 0
+  function useArtId() {
+    if (typeof React.useId === 'function') {
+      return `chan-${String(React.useId()).replace(/[^a-zA-Z0-9_-]/g, '')}`
+    }
+    const ref = React.useRef(null)
+    if (ref.current === null) {
+      nextArtId += 1
+      ref.current = `chan-${nextArtId}`
+    }
+    return ref.current
+  }
+
   function Chan(props) {
     const t = props.t
     const useStatus =
@@ -101,6 +115,8 @@ export function createComponents(React, { CSS, art, audio }) {
     const petTimer = React.useRef(null)
     const noticeTimer = React.useRef(null)
     const outfit = React.useMemo(() => outfitOf(sessionId), [sessionId])
+    const artId = useArtId()
+    const artNode = React.useMemo(() => art(artId), [artId])
 
     React.useEffect(() => {
       const previous = wasRunning.current
@@ -186,7 +202,7 @@ export function createComponents(React, { CSS, art, audio }) {
           'aria-label': t('pet'),
           title: t('pet'),
         },
-        art(),
+        artNode,
       ),
       h(DepthGauge, { running }),
       notice === null ? null : h('span', { className: 'chan-chip' }, notice),
