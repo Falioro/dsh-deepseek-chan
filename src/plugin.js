@@ -10,7 +10,7 @@ export function createPlugin(React, win) {
   const art = createArt(h)
   const riceBowl = createRiceBowl(h)
   const audio = createChimeController(win)
-  const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, riceBowl, audio, win })
+  const { DockChan, ChimeWatcher, SpotOverlay } = createComponents(React, { CSS, art, riceBowl, audio, win })
 
   return {
     inject: ['slots', 'locale'],
@@ -32,7 +32,7 @@ export function createPlugin(React, win) {
             order: 5,
             label: () => translate('label'),
           },
-          (props) => h(Chan, { ...props, t: translate, useLocale }),
+          (props) => h(DockChan, { ...props, t: translate, useLocale }),
         ),
       )
 
@@ -42,6 +42,13 @@ export function createPlugin(React, win) {
         ctx.slots.register(
           { name: 'shell.overlay', id: 'deepseek-chan.chime', order: 95 },
           (props) => h(ChimeWatcher, props),
+        ),
+      )
+
+      ctx.slots.inject('shell.overlay', () =>
+        ctx.slots.register(
+          { name: 'shell.overlay', id: 'deepseek-chan.overlay', order: 96 },
+          (props) => h(SpotOverlay, { ...props, t: translate, useLocale }),
         ),
       )
     },

@@ -13,7 +13,7 @@ import {
   SOUND_KEY,
   createChimeController,
 } from '../src/audio.js'
-import { createComponents } from '../src/components.js'
+import { createComponents, createSpotStore } from '../src/components.js'
 import {
   CHEER_MS,
   DEPTH_RICE_REFILL_STEP,
@@ -26,14 +26,19 @@ import {
   FR,
   OUTFITS,
   PHASE,
+  SPOT_STORAGE_KEY,
+  SPOTS,
   WAKE_MS,
   depthFillPercent,
   depthZoneOf,
   diffEndedIds,
   diffStartedIds,
   formatMessage,
+  getSpotRects,
   isStallDepth,
+  nearestSpot,
   nextOutfitOverride,
+  normalizeSpot,
   outfitOf,
   resolveOutfit,
   selectOtherUnreadCount,
@@ -464,6 +469,8 @@ test('audio: async resume(), cooldown not burned on fail, cross-tab lease, cues 
   assert.equal(started.length, 12)
   assert.equal(ctrl.playCue('burp'), true)
   assert.equal(started.length, 13)
+  assert.equal(ctrl.playCue('thud'), true)
+  assert.equal(started.length, 14)
 
   // Cross-tab lease blocks chime within cooldown even on a fresh controller.
   assert.equal(ctrl.ringChime('done'), true)
@@ -698,6 +705,9 @@ test('styles: .chan-root scoped, palettes, zones, tides, and reduced-motion pari
     '.chan-mouth-eat',
     '.chan-root[data-fat="on"]',
     '.chan-fat-belly',
+    '.chan-drop-zone',
+    '.chan-floating',
+    '@keyframes chan-heavy-land',
     'right:calc(50% + 55px)',
     'margin-left:0',
   ]) {
@@ -789,18 +799,21 @@ test('generated client.js matches src/*.js and runs as a classic script', () => 
   plugin.apply(ctx)
 
   assert.equal(registeredLocales.length, 2)
-  assert.equal(registeredSlots.length, 2)
+  assert.equal(registeredSlots.length, 3)
 
   const dock = registeredSlots.find((s) => s.meta.id === 'deepseek-chan')
   const chimeSlot = registeredSlots.find((s) => s.meta.id === 'deepseek-chan.chime')
-  assert.ok(dock && chimeSlot)
+  const overlaySlot = registeredSlots.find((s) => s.meta.id === 'deepseek-chan.overlay')
+  assert.ok(dock && chimeSlot && overlaySlot)
   assert.equal(dock.meta.name, 'conversation.composer.dock')
   assert.equal(dock.meta.order, 5)
   assert.equal(dock.meta.label(), 'deepseek-chan:label')
 
   const dockEl = dock.render({ sessionId: 'sess-1' })
   assert.equal(typeof dockEl.type, 'function')
-  const dockTree = dockEl.type(dockEl.props)
+  const dockWrap = dockEl.type(dockEl.props)
+  assert.equal(typeof dockWrap.type, 'function')
+  const dockTree = dockWrap.type(dockWrap.props)
   assert.equal(dockTree.type, 'div')
   assert.equal(dockTree.props.className, 'chan-root')
   assert.equal(dockTree.props['data-phase'], 'sleep')
@@ -808,4 +821,56 @@ test('generated client.js matches src/*.js and runs as a classic script', () => 
   const chimeEl = chimeSlot.render({})
   assert.equal(typeof chimeEl.type, 'function')
   assert.equal(chimeEl.type(chimeEl.props), null)
+
+  const overlayEl = overlaySlot.render({})
+  assert.equal(typeof overlayEl.type, 'function')
+  assert.equal(overlayEl.type(overlayEl.props), null)
+})
+
+test('drag-and-drop: 6 snap zones, persistence, Alt+click home, and SpotOverlay guides', () => {
+  assert.equal(SPOTS.length, 6)
+  assert.equal(normalizeSpot('bogus'), 'dock')
+  assert.equal(normalizeSpot('top-left'), 'top-left')
+  const rects = getSpotRects(1280, 720, null)
+  assert.equal(nearestSpot(40, 60, rects), 'top-left')
+  assert.equal(nearestSpot(1200, 180, rects), 'top-right')
+  assert.equal(nearestSpot(640, 700, rects), 'dock')
+
+  const { win } = createMockAudioWindow()
+  win.innerWidth = 1280
+  win.innerHeight = 720
+  const spotStore = createSpotStore(win)
+  assert.equal(spotStore.getSnapshot().spot, 'dock')
+  spotStore.setSpot('composer-top-right', { heavy: true })
+  assert.equal(win.localStorage.getItem(SPOT_STORAGE_KEY), 'composer-top-right')
+
+  const audio = createChimeController(win)
+  let Overlay
+  const overlayHarness = createStatefulHarness((p) => Overlay(p), {
+    t: (k) => EN[k] ?? k,
+  })
+  Overlay = createComponents(overlayHarness.React, {
+    CSS,
+    art: createArt(overlayHarness.React.createElement),
+    audio,
+    win,
+    spotStore,
+  }).SpotOverlay
+
+  // Off-dock renders floating layer
+  let tree = overlayHarness.flush()
+  assert.equal(tree.props.className, 'chan-overlay-layer')
+  assert.ok(tree.children[2], 'expected floating Chan wrapper when off-dock')
+
+  // Dragging renders all 6 snap zone guides + ghost
+  spotStore.setDragging({ x: 50, y: 70, hoverSpot: 'top-left', outfit: 'navy', phase: 'work', fat: true })
+  tree = overlayHarness.flush()
+  assert.equal(tree.children[1].length, 6)
+  assert.equal(tree.children[1].find((z) => z.props.key === 'top-left').props['data-hover'], 'on')
+  assert.ok(tree.children[3], 'expected drag ghost')
+  // External storage event resets to dock while subscribed
+  win.localStorage.setItem(SPOT_STORAGE_KEY, 'dock')
+  win.dispatch('storage', { key: SPOT_STORAGE_KEY })
+  assert.equal(spotStore.getSnapshot().spot, 'dock')
+  overlayHarness.unmount()
 })

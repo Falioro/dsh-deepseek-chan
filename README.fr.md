@@ -56,6 +56,13 @@ frame.
   Fish »** : ventre tout rond, logo baleine étiré sur le tablier, joues
   joufflues, grain de riz sur la joue et son `bwoomp` doux (`15 s` pour digérer,
   ou **3 caresses** pour un petit « Oups ! 🫧 » immédiat).
+- **Glisser-déposer (6 zones)** : maintiens le clic gauche et glisse (`≥ 6 px`)
+  pour placer DeepSeek Chan sur l'une des 6 zones (`dock`,
+  `composer-top-right`, `top-left`, `bottom-left`, `top-right`,
+  `bottom-right`). La déposer en mode **Big Fat Fish** déclenche un
+  atterrissage bien lourd et un petit `thud` grave ! Position mémorisée
+  (`deepseek-chan.spot`) et synchronisée entre onglets. **`Alt+clic`** la
+  ramène directement au dock.
 - **Indicateur de tours non lus** : lorsqu'une autre session a
   `completionUnread: true`, un discret point lumineux pulse sur la gemme de son
   col et l'infobulle affiche le compteur.

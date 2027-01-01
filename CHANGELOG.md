@@ -5,6 +5,7 @@ All notable changes to `@local/deepseek-chan` are documented in this file.
 ## [1.1.0] - 2027-01-01
 
 ### Added
+- **6-zone drag-and-drop**: left-click drag (`>= 6 px`) snaps DeepSeek Chan across 6 zones (`dock`, `composer-top-right`, `top-left`, `bottom-left`, `top-right`, `bottom-right`) via `shell.overlay`, persists in `localStorage` (`deepseek-chan.spot`), syncs across tabs, returns home on `Alt+click`, and plays a heavy landing bounce + `thud` cue when dropped in Big Fat Fish mode.
 - **Big Fat Fish mode (3 rice bowls in session)**: bowls refill every `+30 m` (60 s) after `−100 m`; eating 3 bowls turns her into a round, chunky whale-maid orb (`data-fat="on"`, zero `scale()`) with stretched whale apron emblem, puffy mochi cheeks, stray rice grain, sluggish waddle, and `bwoomp`/`burp` WebAudio cues — auto-digests after `15 s` or immediately after **3 pets**.
 - **100 m rice bowl gag**: steaming clickable rice bowl appears at `−100 m`; feeding her triggers a comedically giant 10× open mouth, `> <` munch eyes, chomp bounce, hearts/sparkles, `"Nom nom nom! 🍚"` / `"Miam miam miam ! 🍚"` chip, and a playful WebAudio `eat` cue.
 - Chibi V3 inline-SVG redesign with full outfit palette theming (`navy`, `abyss`, `ice`, `sakura`), tinted outlines (`--chan-ink`), refreshed `icon.svg`, and scoped SVG gradient IDs (`useId` + monotonic counter).

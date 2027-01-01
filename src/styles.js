@@ -2,7 +2,33 @@ export const CSS = `
 .chan-root { position:relative; display:flex; justify-content:center; align-items:flex-end; margin-left:0; padding:2px 0 4px; line-height:0; pointer-events:none; transition:margin-left .28s ease; }
 /* Room for the gauge only while it is shown, so the resting row keeps no hole. */
 .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
-.chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
+.chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:grab; pointer-events:auto; touch-action:none; }
+.chan-hit:active { cursor:grabbing; }
+.chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; filter:drop-shadow(0 10px 20px rgba(0,0,0,.42)); }
+.chan-root[data-dragging="on"] .chan-body { animation:chan-float 1.2s ease-in-out infinite; }
+.chan-root[data-landing="normal"] .chan-body { animation:chan-land .42s cubic-bezier(.22,1,.36,1); }
+.chan-root[data-landing="heavy"] .chan-body { animation:chan-heavy-land .56s cubic-bezier(.22,1,.36,1); }
+
+/* Floating overlay positions & snap zone guides during left-click drag. */
+.chan-overlay-layer { position:fixed; inset:0; pointer-events:none; z-index:40; }
+.chan-floating { position:fixed; pointer-events:none; z-index:42; transition:left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }
+.chan-floating[data-dragging="on"] { transition:none; }
+.chan-drop-zone {
+  position:fixed; border-radius:16px;
+  border:2px dashed rgba(114, 196, 250, .55);
+  background:rgba(61, 144, 230, .09);
+  display:flex; align-items:center; justify-content:center;
+  font:600 11.5px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color:#A6DFFF; pointer-events:none;
+  transition:border-color .14s ease, background .14s ease, box-shadow .14s ease;
+}
+.chan-drop-zone[data-home="on"] { border-color:rgba(255, 213, 74, .65); background:rgba(255, 213, 74, .07); color:#FFE48A; }
+.chan-drop-zone[data-hover="on"] {
+  border-style:solid; border-color:var(--dsw-alias-brand-primary, #72C4FA);
+  background:rgba(61, 144, 230, .22);
+  box-shadow:0 0 24px rgba(77, 155, 255, .3);
+}
+.chan-dock-anchor { display:inline-block; width:0; height:0; overflow:hidden; pointer-events:none; }
 .chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
 .chan-art { display:block; overflow:visible; }
 
@@ -494,6 +520,19 @@ export const CSS = `
   50%      { transform:translate(2px, -2px); }
   75%      { transform:translate(-1px, 1px); }
 }
+@keyframes chan-land {
+  0%   { transform:translateY(-8px); }
+  55%  { transform:translateY(2px); }
+  80%  { transform:translateY(-1.5px); }
+  100% { transform:translateY(0); }
+}
+@keyframes chan-heavy-land {
+  0%   { transform:translateY(-10px); }
+  38%  { transform:translateY(6px); }
+  62%  { transform:translateY(-2.5px); }
+  82%  { transform:translateY(1.2px); }
+  100% { transform:translateY(0); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
@@ -503,6 +542,7 @@ export const CSS = `
   .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
   .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
   .chan-rice-btn, .chan-steam, .chan-fat-belly, .chan-fat-cheeks, .chan-shadow-fat, .chan-shadow-norm,
+  .chan-floating, .chan-drop-zone,
   .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
   .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
   .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,

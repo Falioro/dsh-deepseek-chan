@@ -52,6 +52,12 @@ no canvas, no animation library, and no per-frame JavaScript.
   round, chunky whale-maid belly, stretched apron emblem, puffy mochi cheeks,
   a stray rice grain on her cheek, and a soft `bwoomp` cue (`15 s` auto-digest
   or pet her **3 times** to burp back to normal!).
+- **6-zone drag-and-drop**: hold left-click and drag (`≥ 6 px`) to move
+  DeepSeek Chan to any of 6 snap zones (`dock`, `composer-top-right`,
+  `top-left`, `bottom-left`, `top-right`, `bottom-right`). Dropping her while
+  in **Big Fat Fish** mode triggers a heavier bounce and low `thud` cue! Saved
+  under `deepseek-chan.spot` and synced across tabs. **`Alt+click`** returns
+  her straight to the dock.
 - **Unread background beacon**: when another session has `completionUnread: true`,
   a subtle dot pulses on her neck-bow gem and the tooltip reports the count.
 - **Circadian tide halo**: ambient halo subtly warms at dawn/dusk and deepens at

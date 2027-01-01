@@ -134,6 +134,31 @@ export function createChimeController(win, nowFn = () => Date.now()) {
       master.gain.value = CHIME_GAIN
       master.connect(ctx.destination)
 
+      if (kind === 'thud') {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(124, now)
+        if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+          osc.frequency.exponentialRampToValueAtTime(58, now + 0.16)
+        }
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.exponentialRampToValueAtTime(0.95, now + 0.01)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2)
+        osc.connect(gain)
+        gain.connect(master)
+        osc.onended = () => {
+          try {
+            master.disconnect()
+          } catch {
+            /* ignore */
+          }
+        }
+        osc.start(now)
+        osc.stop(now + 0.22)
+        return true
+      }
+
       if (kind === 'bwoomp') {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()

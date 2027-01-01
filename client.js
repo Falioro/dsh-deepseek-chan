@@ -49,6 +49,14 @@ window.__ModuleLoader__.load({
       'fat.on': 'Big fat fish! 🐟',
       'fat.burp': 'Excuse me! 🫧',
       'fat.off': 'All digested! 🫧',
+      'spot.dock': 'Dock',
+      'spot.composer-top-right': 'Composer corner',
+      'spot.top-left': 'Top left',
+      'spot.bottom-left': 'Bottom left',
+      'spot.top-right': 'Top right',
+      'spot.bottom-right': 'Bottom right',
+      'spot.moved': 'Spot: {spot}',
+      'spot.hint': 'Drag to move · Alt+click: dock',
     }
 
     const FR = {
@@ -77,6 +85,14 @@ window.__ModuleLoader__.load({
       'fat.on': 'Gros poisson dodu ! 🐟',
       'fat.burp': 'Oups ! 🫧',
       'fat.off': 'Tout digéré ! 🫧',
+      'spot.dock': 'Dock',
+      'spot.composer-top-right': 'Coin compositeur',
+      'spot.top-left': 'Haut gauche',
+      'spot.bottom-left': 'Bas gauche',
+      'spot.top-right': 'Haut droite',
+      'spot.bottom-right': 'Bas droite',
+      'spot.moved': 'Position : {spot}',
+      'spot.hint': 'Glisser pour déplacer · Alt+clic : dock',
     }
 
     // Keep in sync with the CSS timeline in src/styles.js.
@@ -101,6 +117,69 @@ window.__ModuleLoader__.load({
     const OUTFIT_STORAGE_KEY = 'deepseek-chan.outfit'
     const OUTFIT_STORAGE_LIMIT = 50
     const PET_STORAGE_KEY = 'deepseek-chan.pets'
+    const SPOT_STORAGE_KEY = 'deepseek-chan.spot'
+    const DRAG_THRESHOLD_PX = 6
+    const LAND_MS = 560
+
+    const SPOTS = [
+      'dock',
+      'composer-top-right',
+      'top-left',
+      'bottom-left',
+      'top-right',
+      'bottom-right',
+    ]
+
+    /** Normalize a stored spot name, defaulting safely to `dock`. */
+    const normalizeSpot = (value) => (SPOTS.includes(value) ? value : 'dock')
+
+    /** Return viewport rectangles for all 6 snap zones based on window size. */
+    function getSpotRects(width = 1280, height = 720, dockRect = null) {
+      const w = Number.isFinite(width) && width > 0 ? width : 1280
+      const h = Number.isFinite(height) && height > 0 ? height : 720
+      const sideW = Math.max(120, Math.min(250, Math.round(w * 0.19)))
+      const sideH = 140
+      const compRight =
+        dockRect && Number.isFinite(dockRect.right)
+          ? Math.max(20, Math.min(w - 120, w - dockRect.right))
+          : Math.max(20, Math.round(w * 0.24))
+      const compBottom =
+        dockRect && Number.isFinite(dockRect.top)
+          ? Math.max(120, Math.min(h - 140, h - dockRect.top + 88))
+          : 158
+      return {
+        dock: { left: w / 2 - 64, top: h - 98, width: 128, height: 92 },
+        'composer-top-right': { left: w - compRight - 96, top: h - compBottom - 96, width: 96, height: 96 },
+        'top-left': { left: 20, top: 44, width: sideW, height: sideH },
+        'bottom-left': { left: 20, top: Math.max(200, h - 130 - sideH), width: sideW, height: sideH },
+        'top-right': { left: w - 20 - Math.min(210, sideW), top: 142, width: Math.min(210, sideW), height: 132 },
+        'bottom-right': {
+          left: w - 20 - Math.min(210, sideW),
+          top: Math.max(280, h - 140 - sideH),
+          width: Math.min(210, sideW),
+          height: sideH,
+        },
+      }
+    }
+
+    /** Pick the snap zone whose center is closest to (x, y) (or containing it). */
+    function nearestSpot(x, y, rects) {
+      let best = 'dock'
+      let bestDist = Infinity
+      for (const spot of SPOTS) {
+        const r = rects[spot]
+        if (!r) continue
+        if (x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height) return spot
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height / 2
+        const dist = (x - cx) ** 2 + (y - cy) ** 2
+        if (dist < bestDist) {
+          bestDist = dist
+          best = spot
+        }
+      }
+      return best
+    }
 
     // Navy is listed twice on purpose: variety is nice, but the character should
     // mostly stay DeepSeek blue rather than turn green.
@@ -240,7 +319,33 @@ window.__ModuleLoader__.load({
     .chan-root { position:relative; display:flex; justify-content:center; align-items:flex-end; margin-left:0; padding:2px 0 4px; line-height:0; pointer-events:none; transition:margin-left .28s ease; }
     /* Room for the gauge only while it is shown, so the resting row keeps no hole. */
     .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
-    .chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
+    .chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:grab; pointer-events:auto; touch-action:none; }
+    .chan-hit:active { cursor:grabbing; }
+    .chan-root[data-dragging="on"] .chan-hit { cursor:grabbing; filter:drop-shadow(0 10px 20px rgba(0,0,0,.42)); }
+    .chan-root[data-dragging="on"] .chan-body { animation:chan-float 1.2s ease-in-out infinite; }
+    .chan-root[data-landing="normal"] .chan-body { animation:chan-land .42s cubic-bezier(.22,1,.36,1); }
+    .chan-root[data-landing="heavy"] .chan-body { animation:chan-heavy-land .56s cubic-bezier(.22,1,.36,1); }
+
+    /* Floating overlay positions & snap zone guides during left-click drag. */
+    .chan-overlay-layer { position:fixed; inset:0; pointer-events:none; z-index:40; }
+    .chan-floating { position:fixed; pointer-events:none; z-index:42; transition:left .22s cubic-bezier(.2,.8,.2,1), top .22s cubic-bezier(.2,.8,.2,1); }
+    .chan-floating[data-dragging="on"] { transition:none; }
+    .chan-drop-zone {
+      position:fixed; border-radius:16px;
+      border:2px dashed rgba(114, 196, 250, .55);
+      background:rgba(61, 144, 230, .09);
+      display:flex; align-items:center; justify-content:center;
+      font:600 11.5px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color:#A6DFFF; pointer-events:none;
+      transition:border-color .14s ease, background .14s ease, box-shadow .14s ease;
+    }
+    .chan-drop-zone[data-home="on"] { border-color:rgba(255, 213, 74, .65); background:rgba(255, 213, 74, .07); color:#FFE48A; }
+    .chan-drop-zone[data-hover="on"] {
+      border-style:solid; border-color:var(--dsw-alias-brand-primary, #72C4FA);
+      background:rgba(61, 144, 230, .22);
+      box-shadow:0 0 24px rgba(77, 155, 255, .3);
+    }
+    .chan-dock-anchor { display:inline-block; width:0; height:0; overflow:hidden; pointer-events:none; }
     .chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
     .chan-art { display:block; overflow:visible; }
 
@@ -732,6 +837,19 @@ window.__ModuleLoader__.load({
       50%      { transform:translate(2px, -2px); }
       75%      { transform:translate(-1px, 1px); }
     }
+    @keyframes chan-land {
+      0%   { transform:translateY(-8px); }
+      55%  { transform:translateY(2px); }
+      80%  { transform:translateY(-1.5px); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-heavy-land {
+      0%   { transform:translateY(-10px); }
+      38%  { transform:translateY(6px); }
+      62%  { transform:translateY(-2.5px); }
+      82%  { transform:translateY(1.2px); }
+      100% { transform:translateY(0); }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
@@ -741,6 +859,7 @@ window.__ModuleLoader__.load({
       .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
       .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
       .chan-rice-btn, .chan-steam, .chan-fat-belly, .chan-fat-cheeks, .chan-shadow-fat, .chan-shadow-norm,
+      .chan-floating, .chan-drop-zone,
       .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
       .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
       .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
@@ -2105,6 +2224,31 @@ window.__ModuleLoader__.load({
           master.gain.value = CHIME_GAIN
           master.connect(ctx.destination)
 
+          if (kind === 'thud') {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(124, now)
+            if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+              osc.frequency.exponentialRampToValueAtTime(58, now + 0.16)
+            }
+            gain.gain.setValueAtTime(0.0001, now)
+            gain.gain.exponentialRampToValueAtTime(0.95, now + 0.01)
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.onended = () => {
+              try {
+                master.disconnect()
+              } catch {
+                /* ignore */
+              }
+            }
+            osc.start(now)
+            osc.stop(now + 0.22)
+            return true
+          }
+
           if (kind === 'bwoomp') {
             const osc = ctx.createOscillator()
             const gain = ctx.createGain()
@@ -2311,9 +2455,100 @@ window.__ModuleLoader__.load({
 
     /* ---- src/components.js ---- */
 
+    /** Shared drag-spot and active-session store syncing dock, overlay, and tabs. */
+    function createSpotStore(win = null) {
+      const readSpot = () => {
+        try {
+          return normalizeSpot(win?.localStorage?.getItem(SPOT_STORAGE_KEY))
+        } catch {
+          return 'dock'
+        }
+      }
+
+      let state = {
+        spot: readSpot(),
+        sessionId: null,
+        dragging: null, // { x, y, hoverSpot, outfit, phase } | null
+        dockRect: null,
+        lastLanded: null, // { at, heavy } | null
+      }
+      const listeners = new Set()
+
+      const emit = () => {
+        for (const fn of listeners) {
+          try {
+            fn()
+          } catch {
+            /* ignore subscriber errors */
+          }
+        }
+      }
+
+      const subscribe = (fn) => {
+        listeners.add(fn)
+        const onStorage = (event) => {
+          if (!event || event.key === null || event.key === SPOT_STORAGE_KEY) {
+            const next = readSpot()
+            if (next !== state.spot) {
+              state = { ...state, spot: next }
+              emit()
+            }
+          }
+        }
+        const canListen = typeof win?.addEventListener === 'function'
+        if (canListen) win.addEventListener('storage', onStorage)
+        return () => {
+          listeners.delete(fn)
+          if (canListen && typeof win?.removeEventListener === 'function') {
+            win.removeEventListener('storage', onStorage)
+          }
+        }
+      }
+
+      const setSpot = (nextSpot, { heavy = false } = {}) => {
+        const spot = normalizeSpot(nextSpot)
+        try {
+          win?.localStorage?.setItem(SPOT_STORAGE_KEY, spot)
+        } catch {
+          /* storage is optional */
+        }
+        state = { ...state, spot, dragging: null, lastLanded: { at: Date.now(), heavy } }
+        emit()
+      }
+
+      const setSessionId = (sessionId) => {
+        if (state.sessionId === sessionId) return
+        state = { ...state, sessionId }
+        emit()
+      }
+
+      const setDockRect = (dockRect) => {
+        if (!dockRect) return
+        const prev = state.dockRect
+        if (prev && Math.abs(prev.top - dockRect.top) < 2 && Math.abs(prev.right - dockRect.right) < 2) return
+        state = { ...state, dockRect }
+        emit()
+      }
+
+      const setDragging = (dragging) => {
+        state = { ...state, dragging }
+        emit()
+      }
+
+      return {
+        getSnapshot: () => state,
+        subscribe,
+        setSpot,
+        setSessionId,
+        setDockRect,
+        setDragging,
+      }
+    }
+
     /** Create React components bound to the host-provided React runtime and window. */
-    function createComponents(React, { CSS, art, riceBowl = null, audio, win = null }) {
+    function createComponents(React, { CSS, art, riceBowl = null, audio, win = null, spotStore = null }) {
       const h = React.createElement
+      const store = spotStore || createSpotStore(win)
 
       // Fallback hooks used only if the slot ever stops providing a source.
       const NEVER_SOURCE = { subscribe: () => () => {}, getSnapshot: () => '' }
@@ -2479,6 +2714,8 @@ window.__ModuleLoader__.load({
         const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
         const [fat, setFat] = React.useState(false)
         const [bowlsFed, setBowlsFed] = React.useState(0)
+        const [landing, setLanding] = React.useState('none') // 'none' | 'normal' | 'heavy'
+        const [isDragging, setIsDragging] = React.useState(false)
         const [tide, setTide] = React.useState(() => tideOf())
 
         const wasRunning = React.useRef(null)
@@ -2495,11 +2732,15 @@ window.__ModuleLoader__.load({
         const nextRiceAtRef = React.useRef(DEPTH_RICE_THRESHOLD)
         const fatRef = React.useRef(false)
         const fatPetsRef = React.useRef(0)
+        const suppressClickRef = React.useRef(false)
+        const dragCleanupRef = React.useRef(null)
+        const lastLandedSeenRef = React.useRef(store.getSnapshot().lastLanded?.at || 0)
 
         const phaseTimer = React.useRef(null)
         const petTimer = React.useRef(null)
         const eatTimer = React.useRef(null)
         const fatTimer = React.useRef(null)
+        const landTimer = React.useRef(null)
         const noticeTimer = React.useRef(null)
         const depthTimer = React.useRef(null)
 
@@ -2685,6 +2926,26 @@ window.__ModuleLoader__.load({
           return clearDepthTimer
         }, [running, waiting, sessionId])
 
+        // Play landing bounce + thud audio when dropped onto a new snap zone.
+        React.useEffect(() => {
+          return store.subscribe(() => {
+            const landed = store.getSnapshot().lastLanded
+            if (!landed || landed.at === lastLandedSeenRef.current) return
+            lastLandedSeenRef.current = landed.at
+            const heavy = landed.heavy === true || fatRef.current
+            setLanding(heavy ? 'heavy' : 'normal')
+            if (heavy && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+              if (typeof audio.chimeAsync === 'function') audio.chimeAsync('thud')
+              else audio.chime('thud')
+            }
+            if (landTimer.current !== null) clearTimeout(landTimer.current)
+            landTimer.current = setTimeout(() => {
+              landTimer.current = null
+              setLanding('none')
+            }, LAND_MS)
+          })
+        }, [])
+
         React.useEffect(
           () => () => {
             clearPhaseTimer()
@@ -2692,12 +2953,83 @@ window.__ModuleLoader__.load({
             if (petTimer.current !== null) clearTimeout(petTimer.current)
             if (eatTimer.current !== null) clearTimeout(eatTimer.current)
             clearFatTimer()
+            if (landTimer.current !== null) clearTimeout(landTimer.current)
             if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
+            if (dragCleanupRef.current !== null) dragCleanupRef.current()
           },
           [],
         )
 
+        const onPointerDown = (event) => {
+          if (!event || event.button !== 0 || event.shiftKey || event.altKey) return
+          if (typeof win?.addEventListener !== 'function') return
+          const startX = event.clientX
+          const startY = event.clientY
+          let moved = false
+          let lastHover = store.getSnapshot().spot
+
+          const getRects = () => {
+            const w = Number(win?.innerWidth) || 1280
+            const hgt = Number(win?.innerHeight) || 720
+            return getSpotRects(w, hgt, store.getSnapshot().dockRect)
+          }
+
+          const onMove = (moveEvt) => {
+            const dx = moveEvt.clientX - startX
+            const dy = moveEvt.clientY - startY
+            if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+            if (!moved) {
+              moved = true
+              setIsDragging(true)
+            }
+            const rects = getRects()
+            lastHover = nearestSpot(moveEvt.clientX, moveEvt.clientY, rects)
+            store.setDragging({
+              x: moveEvt.clientX,
+              y: moveEvt.clientY,
+              hoverSpot: lastHover,
+              outfit: resolveOutfit(sessionId, outfitOverride),
+              phase: phaseRef.current,
+              fat: fatRef.current,
+            })
+          }
+
+          const finish = (cancelled) => {
+            win.removeEventListener('pointermove', onMove)
+            win.removeEventListener('pointerup', onUp)
+            win.removeEventListener('pointercancel', onCancel)
+            dragCleanupRef.current = null
+            if (moved) {
+              suppressClickRef.current = true
+              setIsDragging(false)
+              if (!cancelled) {
+                store.setSpot(lastHover, { heavy: fatRef.current })
+                showNotice('spot.moved', { spot: t(`spot.${lastHover}`) })
+              } else {
+                store.setDragging(null)
+              }
+            }
+          }
+
+          const onUp = () => finish(false)
+          const onCancel = () => finish(true)
+          dragCleanupRef.current = () => finish(true)
+          win.addEventListener('pointermove', onMove)
+          win.addEventListener('pointerup', onUp)
+          win.addEventListener('pointercancel', onCancel)
+        }
+
         const pet = (event) => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false
+            return
+          }
+          if (event && event.altKey === true) {
+            event.preventDefault()
+            store.setSpot('dock', { heavy: fatRef.current })
+            showNotice('spot.moved', { spot: t('spot.dock') })
+            return
+          }
           if (event && event.shiftKey === true) {
             event.preventDefault()
             const nextOverride = nextOutfitOverride(outfitOverride)
@@ -2830,7 +3162,9 @@ window.__ModuleLoader__.load({
           otherUnread > 0
             ? formatMessage(t(otherUnread === 1 ? 'unread.one' : 'unread.many'), { count: otherUnread })
             : ''
-        const tooltip = [t('pet'), soundHint, t('outfit.hint'), unreadHint].filter(Boolean).join(' · ')
+        const tooltip = [t('pet'), soundHint, t('outfit.hint'), t('spot.hint'), unreadHint]
+          .filter(Boolean)
+          .join(' · ')
 
         const riceNode =
           riceBowl !== null && (riceState === 'offered' || riceState === 'eating')
@@ -2868,15 +3202,18 @@ window.__ModuleLoader__.load({
             'data-eat': riceState === 'eating' ? 'on' : 'off',
             'data-fat': fat ? 'on' : 'off',
             'data-bowls': String(bowlsFed),
+            'data-dragging': isDragging ? 'on' : 'off',
+            'data-landing': landing,
             'data-plugin': 'deepseek-chan',
           },
-          h('style', null, CSS),
+          props.skipStyle ? null : h('style', null, CSS),
           h(
             'button',
             {
               className: 'chan-hit',
               type: 'button',
               onClick: pet,
+              onPointerDown,
               onContextMenu: toggleSound,
               onKeyDown,
               'aria-label': tooltip,
@@ -2894,7 +3231,115 @@ window.__ModuleLoader__.load({
         )
       }
 
-      return { DepthGauge, ChimeWatcher, Chan }
+      /** Dock-slot wrapper: keeps active sessionId synced and hides cleanly when floating. */
+      function DockChan(props) {
+        const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
+        const sessionId = props.sessionId
+        React.useEffect(() => {
+          store.setSessionId(sessionId)
+          try {
+            const el = win?.document?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
+            if (el && typeof el.getBoundingClientRect === 'function') {
+              const r = el.getBoundingClientRect()
+              if (r && r.height > 0) store.setDockRect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+            }
+          } catch {
+            /* ignore DOM measurement errors */
+          }
+        }, [sessionId, snap.spot])
+
+        if (snap.spot !== 'dock') {
+          return h('span', { className: 'chan-dock-anchor', 'data-chan-anchor': 'true', 'aria-hidden': 'true' })
+        }
+        return h(Chan, props)
+      }
+
+      /** Overlay host: renders the 6 snap guides while dragging and floating Chan when off-dock. */
+      function SpotOverlay(props) {
+        const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
+        const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+        const w = Number(win?.innerWidth) || 1280
+        const hgt = Number(win?.innerHeight) || 720
+        const rects = getSpotRects(w, hgt, snap.dockRect)
+
+        if (!snap.dragging && snap.spot === 'dock') return null
+
+        const guides = snap.dragging
+          ? SPOTS.map((spotId) => {
+              const r = rects[spotId]
+              return h(
+                'div',
+                {
+                  key: spotId,
+                  className: 'chan-drop-zone',
+                  'data-home': spotId === 'dock' ? 'on' : 'off',
+                  'data-hover': snap.dragging.hoverSpot === spotId ? 'on' : 'off',
+                  style: {
+                    left: `${Math.round(r.left)}px`,
+                    top: `${Math.round(r.top)}px`,
+                    width: `${Math.round(r.width)}px`,
+                    height: `${Math.round(r.height)}px`,
+                  },
+                },
+                t(`spot.${spotId}`),
+              )
+            })
+          : null
+
+        let floater = null
+        if (snap.spot !== 'dock') {
+          const targetRect = rects[snap.spot] || rects.dock
+          const left = Math.round(targetRect.left + (targetRect.width - 96) / 2)
+          const top = Math.round(targetRect.top + (targetRect.height - 96) / 2)
+          floater = h(
+            'div',
+            {
+              className: 'chan-floating',
+              'data-dragging': snap.dragging ? 'on' : 'off',
+              style: { left: `${left}px`, top: `${top}px` },
+            },
+            h(Chan, { ...props, sessionId: snap.sessionId ?? props.sessionId, skipStyle: true }),
+          )
+        }
+
+        const dragGhost =
+          snap.dragging
+            ? h(
+                'div',
+                {
+                  className: 'chan-floating',
+                  'data-dragging': 'on',
+                  style: {
+                    left: `${Math.round(snap.dragging.x - 48)}px`,
+                    top: `${Math.round(snap.dragging.y - 48)}px`,
+                    opacity: 0.92,
+                  },
+                },
+                h(
+                  'div',
+                  {
+                    className: 'chan-root',
+                    'data-phase': snap.dragging.phase || PHASE.SLEEP,
+                    'data-outfit': snap.dragging.outfit || 'navy',
+                    'data-fat': snap.dragging.fat ? 'on' : 'off',
+                    'data-dragging': 'on',
+                  },
+                  art('chan-drag-ghost'),
+                ),
+              )
+            : null
+
+        return h(
+          'div',
+          { className: 'chan-overlay-layer' },
+          h('style', null, CSS),
+          guides,
+          floater,
+          dragGhost,
+        )
+      }
+
+      return { DepthGauge, ChimeWatcher, Chan, DockChan, SpotOverlay, spotStore: store }
     }
 
     /* ---- src/plugin.js ---- */
@@ -2905,7 +3350,7 @@ window.__ModuleLoader__.load({
       const art = createArt(h)
       const riceBowl = createRiceBowl(h)
       const audio = createChimeController(win)
-      const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, riceBowl, audio, win })
+      const { DockChan, ChimeWatcher, SpotOverlay } = createComponents(React, { CSS, art, riceBowl, audio, win })
 
       return {
         inject: ['slots', 'locale'],
@@ -2927,7 +3372,7 @@ window.__ModuleLoader__.load({
                 order: 5,
                 label: () => translate('label'),
               },
-              (props) => h(Chan, { ...props, t: translate, useLocale }),
+              (props) => h(DockChan, { ...props, t: translate, useLocale }),
             ),
           )
 
@@ -2937,6 +3382,13 @@ window.__ModuleLoader__.load({
             ctx.slots.register(
               { name: 'shell.overlay', id: 'deepseek-chan.chime', order: 95 },
               (props) => h(ChimeWatcher, props),
+            ),
+          )
+
+          ctx.slots.inject('shell.overlay', () =>
+            ctx.slots.register(
+              { name: 'shell.overlay', id: 'deepseek-chan.overlay', order: 96 },
+              (props) => h(SpotOverlay, { ...props, t: translate, useLocale }),
             ),
           )
         },

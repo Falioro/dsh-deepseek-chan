@@ -35,6 +35,14 @@ export const EN = {
   'fat.on': 'Big fat fish! 🐟',
   'fat.burp': 'Excuse me! 🫧',
   'fat.off': 'All digested! 🫧',
+  'spot.dock': 'Dock',
+  'spot.composer-top-right': 'Composer corner',
+  'spot.top-left': 'Top left',
+  'spot.bottom-left': 'Bottom left',
+  'spot.top-right': 'Top right',
+  'spot.bottom-right': 'Bottom right',
+  'spot.moved': 'Spot: {spot}',
+  'spot.hint': 'Drag to move · Alt+click: dock',
 }
 
 export const FR = {
@@ -63,6 +71,14 @@ export const FR = {
   'fat.on': 'Gros poisson dodu ! 🐟',
   'fat.burp': 'Oups ! 🫧',
   'fat.off': 'Tout digéré ! 🫧',
+  'spot.dock': 'Dock',
+  'spot.composer-top-right': 'Coin compositeur',
+  'spot.top-left': 'Haut gauche',
+  'spot.bottom-left': 'Bas gauche',
+  'spot.top-right': 'Haut droite',
+  'spot.bottom-right': 'Bas droite',
+  'spot.moved': 'Position : {spot}',
+  'spot.hint': 'Glisser pour déplacer · Alt+clic : dock',
 }
 
 // Keep in sync with the CSS timeline in src/styles.js.
@@ -87,6 +103,69 @@ export const DEPTH_MAX_METERS = 999
 export const OUTFIT_STORAGE_KEY = 'deepseek-chan.outfit'
 export const OUTFIT_STORAGE_LIMIT = 50
 export const PET_STORAGE_KEY = 'deepseek-chan.pets'
+export const SPOT_STORAGE_KEY = 'deepseek-chan.spot'
+export const DRAG_THRESHOLD_PX = 6
+export const LAND_MS = 560
+
+export const SPOTS = [
+  'dock',
+  'composer-top-right',
+  'top-left',
+  'bottom-left',
+  'top-right',
+  'bottom-right',
+]
+
+/** Normalize a stored spot name, defaulting safely to `dock`. */
+export const normalizeSpot = (value) => (SPOTS.includes(value) ? value : 'dock')
+
+/** Return viewport rectangles for all 6 snap zones based on window size. */
+export function getSpotRects(width = 1280, height = 720, dockRect = null) {
+  const w = Number.isFinite(width) && width > 0 ? width : 1280
+  const h = Number.isFinite(height) && height > 0 ? height : 720
+  const sideW = Math.max(120, Math.min(250, Math.round(w * 0.19)))
+  const sideH = 140
+  const compRight =
+    dockRect && Number.isFinite(dockRect.right)
+      ? Math.max(20, Math.min(w - 120, w - dockRect.right))
+      : Math.max(20, Math.round(w * 0.24))
+  const compBottom =
+    dockRect && Number.isFinite(dockRect.top)
+      ? Math.max(120, Math.min(h - 140, h - dockRect.top + 88))
+      : 158
+  return {
+    dock: { left: w / 2 - 64, top: h - 98, width: 128, height: 92 },
+    'composer-top-right': { left: w - compRight - 96, top: h - compBottom - 96, width: 96, height: 96 },
+    'top-left': { left: 20, top: 44, width: sideW, height: sideH },
+    'bottom-left': { left: 20, top: Math.max(200, h - 130 - sideH), width: sideW, height: sideH },
+    'top-right': { left: w - 20 - Math.min(210, sideW), top: 142, width: Math.min(210, sideW), height: 132 },
+    'bottom-right': {
+      left: w - 20 - Math.min(210, sideW),
+      top: Math.max(280, h - 140 - sideH),
+      width: Math.min(210, sideW),
+      height: sideH,
+    },
+  }
+}
+
+/** Pick the snap zone whose center is closest to (x, y) (or containing it). */
+export function nearestSpot(x, y, rects) {
+  let best = 'dock'
+  let bestDist = Infinity
+  for (const spot of SPOTS) {
+    const r = rects[spot]
+    if (!r) continue
+    if (x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height) return spot
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height / 2
+    const dist = (x - cx) ** 2 + (y - cy) ** 2
+    if (dist < bestDist) {
+      bestDist = dist
+      best = spot
+    }
+  }
+  return best
+}
 
 // Navy is listed twice on purpose: variety is nice, but the character should
 // mostly stay DeepSeek blue rather than turn green.

@@ -6,10 +6,12 @@ import {
   DEPTH_RICE_REFILL_STEP,
   DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
+  DRAG_THRESHOLD_PX,
   EAT_MS,
   EN,
   FAT_BURP_PETS,
   FAT_MS,
+  LAND_MS,
   NOTICE_MS,
   OUTFIT_STORAGE_KEY,
   OUTFIT_STORAGE_LIMIT,
@@ -19,14 +21,19 @@ import {
   PET_STORAGE_KEY,
   PHASE,
   RICE_FAT_COUNT,
+  SPOT_STORAGE_KEY,
+  SPOTS,
   WAKE_MS,
   depthFillPercent,
   depthZoneOf,
   diffEndedIds,
   diffStartedIds,
   formatMessage,
+  getSpotRects,
   isStallDepth,
+  nearestSpot,
   nextOutfitOverride,
+  normalizeSpot,
   resolveOutfit,
   selectOtherUnreadCount,
   selectRunningIdsKey,
@@ -35,9 +42,100 @@ import {
   tideOf,
 } from './constants.js'
 
+/** Shared drag-spot and active-session store syncing dock, overlay, and tabs. */
+export function createSpotStore(win = null) {
+  const readSpot = () => {
+    try {
+      return normalizeSpot(win?.localStorage?.getItem(SPOT_STORAGE_KEY))
+    } catch {
+      return 'dock'
+    }
+  }
+
+  let state = {
+    spot: readSpot(),
+    sessionId: null,
+    dragging: null, // { x, y, hoverSpot, outfit, phase } | null
+    dockRect: null,
+    lastLanded: null, // { at, heavy } | null
+  }
+  const listeners = new Set()
+
+  const emit = () => {
+    for (const fn of listeners) {
+      try {
+        fn()
+      } catch {
+        /* ignore subscriber errors */
+      }
+    }
+  }
+
+  const subscribe = (fn) => {
+    listeners.add(fn)
+    const onStorage = (event) => {
+      if (!event || event.key === null || event.key === SPOT_STORAGE_KEY) {
+        const next = readSpot()
+        if (next !== state.spot) {
+          state = { ...state, spot: next }
+          emit()
+        }
+      }
+    }
+    const canListen = typeof win?.addEventListener === 'function'
+    if (canListen) win.addEventListener('storage', onStorage)
+    return () => {
+      listeners.delete(fn)
+      if (canListen && typeof win?.removeEventListener === 'function') {
+        win.removeEventListener('storage', onStorage)
+      }
+    }
+  }
+
+  const setSpot = (nextSpot, { heavy = false } = {}) => {
+    const spot = normalizeSpot(nextSpot)
+    try {
+      win?.localStorage?.setItem(SPOT_STORAGE_KEY, spot)
+    } catch {
+      /* storage is optional */
+    }
+    state = { ...state, spot, dragging: null, lastLanded: { at: Date.now(), heavy } }
+    emit()
+  }
+
+  const setSessionId = (sessionId) => {
+    if (state.sessionId === sessionId) return
+    state = { ...state, sessionId }
+    emit()
+  }
+
+  const setDockRect = (dockRect) => {
+    if (!dockRect) return
+    const prev = state.dockRect
+    if (prev && Math.abs(prev.top - dockRect.top) < 2 && Math.abs(prev.right - dockRect.right) < 2) return
+    state = { ...state, dockRect }
+    emit()
+  }
+
+  const setDragging = (dragging) => {
+    state = { ...state, dragging }
+    emit()
+  }
+
+  return {
+    getSnapshot: () => state,
+    subscribe,
+    setSpot,
+    setSessionId,
+    setDockRect,
+    setDragging,
+  }
+}
+
 /** Create React components bound to the host-provided React runtime and window. */
-export function createComponents(React, { CSS, art, riceBowl = null, audio, win = null }) {
+export function createComponents(React, { CSS, art, riceBowl = null, audio, win = null, spotStore = null }) {
   const h = React.createElement
+  const store = spotStore || createSpotStore(win)
 
   // Fallback hooks used only if the slot ever stops providing a source.
   const NEVER_SOURCE = { subscribe: () => () => {}, getSnapshot: () => '' }
@@ -203,6 +301,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
     const [fat, setFat] = React.useState(false)
     const [bowlsFed, setBowlsFed] = React.useState(0)
+    const [landing, setLanding] = React.useState('none') // 'none' | 'normal' | 'heavy'
+    const [isDragging, setIsDragging] = React.useState(false)
     const [tide, setTide] = React.useState(() => tideOf())
 
     const wasRunning = React.useRef(null)
@@ -219,11 +319,15 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const nextRiceAtRef = React.useRef(DEPTH_RICE_THRESHOLD)
     const fatRef = React.useRef(false)
     const fatPetsRef = React.useRef(0)
+    const suppressClickRef = React.useRef(false)
+    const dragCleanupRef = React.useRef(null)
+    const lastLandedSeenRef = React.useRef(store.getSnapshot().lastLanded?.at || 0)
 
     const phaseTimer = React.useRef(null)
     const petTimer = React.useRef(null)
     const eatTimer = React.useRef(null)
     const fatTimer = React.useRef(null)
+    const landTimer = React.useRef(null)
     const noticeTimer = React.useRef(null)
     const depthTimer = React.useRef(null)
 
@@ -409,6 +513,26 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       return clearDepthTimer
     }, [running, waiting, sessionId])
 
+    // Play landing bounce + thud audio when dropped onto a new snap zone.
+    React.useEffect(() => {
+      return store.subscribe(() => {
+        const landed = store.getSnapshot().lastLanded
+        if (!landed || landed.at === lastLandedSeenRef.current) return
+        lastLandedSeenRef.current = landed.at
+        const heavy = landed.heavy === true || fatRef.current
+        setLanding(heavy ? 'heavy' : 'normal')
+        if (heavy && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+          if (typeof audio.chimeAsync === 'function') audio.chimeAsync('thud')
+          else audio.chime('thud')
+        }
+        if (landTimer.current !== null) clearTimeout(landTimer.current)
+        landTimer.current = setTimeout(() => {
+          landTimer.current = null
+          setLanding('none')
+        }, LAND_MS)
+      })
+    }, [])
+
     React.useEffect(
       () => () => {
         clearPhaseTimer()
@@ -416,12 +540,83 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         if (petTimer.current !== null) clearTimeout(petTimer.current)
         if (eatTimer.current !== null) clearTimeout(eatTimer.current)
         clearFatTimer()
+        if (landTimer.current !== null) clearTimeout(landTimer.current)
         if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
+        if (dragCleanupRef.current !== null) dragCleanupRef.current()
       },
       [],
     )
 
+    const onPointerDown = (event) => {
+      if (!event || event.button !== 0 || event.shiftKey || event.altKey) return
+      if (typeof win?.addEventListener !== 'function') return
+      const startX = event.clientX
+      const startY = event.clientY
+      let moved = false
+      let lastHover = store.getSnapshot().spot
+
+      const getRects = () => {
+        const w = Number(win?.innerWidth) || 1280
+        const hgt = Number(win?.innerHeight) || 720
+        return getSpotRects(w, hgt, store.getSnapshot().dockRect)
+      }
+
+      const onMove = (moveEvt) => {
+        const dx = moveEvt.clientX - startX
+        const dy = moveEvt.clientY - startY
+        if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+        if (!moved) {
+          moved = true
+          setIsDragging(true)
+        }
+        const rects = getRects()
+        lastHover = nearestSpot(moveEvt.clientX, moveEvt.clientY, rects)
+        store.setDragging({
+          x: moveEvt.clientX,
+          y: moveEvt.clientY,
+          hoverSpot: lastHover,
+          outfit: resolveOutfit(sessionId, outfitOverride),
+          phase: phaseRef.current,
+          fat: fatRef.current,
+        })
+      }
+
+      const finish = (cancelled) => {
+        win.removeEventListener('pointermove', onMove)
+        win.removeEventListener('pointerup', onUp)
+        win.removeEventListener('pointercancel', onCancel)
+        dragCleanupRef.current = null
+        if (moved) {
+          suppressClickRef.current = true
+          setIsDragging(false)
+          if (!cancelled) {
+            store.setSpot(lastHover, { heavy: fatRef.current })
+            showNotice('spot.moved', { spot: t(`spot.${lastHover}`) })
+          } else {
+            store.setDragging(null)
+          }
+        }
+      }
+
+      const onUp = () => finish(false)
+      const onCancel = () => finish(true)
+      dragCleanupRef.current = () => finish(true)
+      win.addEventListener('pointermove', onMove)
+      win.addEventListener('pointerup', onUp)
+      win.addEventListener('pointercancel', onCancel)
+    }
+
     const pet = (event) => {
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false
+        return
+      }
+      if (event && event.altKey === true) {
+        event.preventDefault()
+        store.setSpot('dock', { heavy: fatRef.current })
+        showNotice('spot.moved', { spot: t('spot.dock') })
+        return
+      }
       if (event && event.shiftKey === true) {
         event.preventDefault()
         const nextOverride = nextOutfitOverride(outfitOverride)
@@ -554,7 +749,9 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       otherUnread > 0
         ? formatMessage(t(otherUnread === 1 ? 'unread.one' : 'unread.many'), { count: otherUnread })
         : ''
-    const tooltip = [t('pet'), soundHint, t('outfit.hint'), unreadHint].filter(Boolean).join(' · ')
+    const tooltip = [t('pet'), soundHint, t('outfit.hint'), t('spot.hint'), unreadHint]
+      .filter(Boolean)
+      .join(' · ')
 
     const riceNode =
       riceBowl !== null && (riceState === 'offered' || riceState === 'eating')
@@ -592,15 +789,18 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         'data-eat': riceState === 'eating' ? 'on' : 'off',
         'data-fat': fat ? 'on' : 'off',
         'data-bowls': String(bowlsFed),
+        'data-dragging': isDragging ? 'on' : 'off',
+        'data-landing': landing,
         'data-plugin': 'deepseek-chan',
       },
-      h('style', null, CSS),
+      props.skipStyle ? null : h('style', null, CSS),
       h(
         'button',
         {
           className: 'chan-hit',
           type: 'button',
           onClick: pet,
+          onPointerDown,
           onContextMenu: toggleSound,
           onKeyDown,
           'aria-label': tooltip,
@@ -618,5 +818,113 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     )
   }
 
-  return { DepthGauge, ChimeWatcher, Chan }
+  /** Dock-slot wrapper: keeps active sessionId synced and hides cleanly when floating. */
+  function DockChan(props) {
+    const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
+    const sessionId = props.sessionId
+    React.useEffect(() => {
+      store.setSessionId(sessionId)
+      try {
+        const el = win?.document?.querySelector?.('[data-chan-anchor="true"], .chan-root[data-plugin="deepseek-chan"]')
+        if (el && typeof el.getBoundingClientRect === 'function') {
+          const r = el.getBoundingClientRect()
+          if (r && r.height > 0) store.setDockRect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+        }
+      } catch {
+        /* ignore DOM measurement errors */
+      }
+    }, [sessionId, snap.spot])
+
+    if (snap.spot !== 'dock') {
+      return h('span', { className: 'chan-dock-anchor', 'data-chan-anchor': 'true', 'aria-hidden': 'true' })
+    }
+    return h(Chan, props)
+  }
+
+  /** Overlay host: renders the 6 snap guides while dragging and floating Chan when off-dock. */
+  function SpotOverlay(props) {
+    const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
+    const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+    const w = Number(win?.innerWidth) || 1280
+    const hgt = Number(win?.innerHeight) || 720
+    const rects = getSpotRects(w, hgt, snap.dockRect)
+
+    if (!snap.dragging && snap.spot === 'dock') return null
+
+    const guides = snap.dragging
+      ? SPOTS.map((spotId) => {
+          const r = rects[spotId]
+          return h(
+            'div',
+            {
+              key: spotId,
+              className: 'chan-drop-zone',
+              'data-home': spotId === 'dock' ? 'on' : 'off',
+              'data-hover': snap.dragging.hoverSpot === spotId ? 'on' : 'off',
+              style: {
+                left: `${Math.round(r.left)}px`,
+                top: `${Math.round(r.top)}px`,
+                width: `${Math.round(r.width)}px`,
+                height: `${Math.round(r.height)}px`,
+              },
+            },
+            t(`spot.${spotId}`),
+          )
+        })
+      : null
+
+    let floater = null
+    if (snap.spot !== 'dock') {
+      const targetRect = rects[snap.spot] || rects.dock
+      const left = Math.round(targetRect.left + (targetRect.width - 96) / 2)
+      const top = Math.round(targetRect.top + (targetRect.height - 96) / 2)
+      floater = h(
+        'div',
+        {
+          className: 'chan-floating',
+          'data-dragging': snap.dragging ? 'on' : 'off',
+          style: { left: `${left}px`, top: `${top}px` },
+        },
+        h(Chan, { ...props, sessionId: snap.sessionId ?? props.sessionId, skipStyle: true }),
+      )
+    }
+
+    const dragGhost =
+      snap.dragging
+        ? h(
+            'div',
+            {
+              className: 'chan-floating',
+              'data-dragging': 'on',
+              style: {
+                left: `${Math.round(snap.dragging.x - 48)}px`,
+                top: `${Math.round(snap.dragging.y - 48)}px`,
+                opacity: 0.92,
+              },
+            },
+            h(
+              'div',
+              {
+                className: 'chan-root',
+                'data-phase': snap.dragging.phase || PHASE.SLEEP,
+                'data-outfit': snap.dragging.outfit || 'navy',
+                'data-fat': snap.dragging.fat ? 'on' : 'off',
+                'data-dragging': 'on',
+              },
+              art('chan-drag-ghost'),
+            ),
+          )
+        : null
+
+    return h(
+      'div',
+      { className: 'chan-overlay-layer' },
+      h('style', null, CSS),
+      guides,
+      floater,
+      dragGhost,
+    )
+  }
+
+  return { DepthGauge, ChimeWatcher, Chan, DockChan, SpotOverlay, spotStore: store }
 }
