@@ -6,11 +6,13 @@ import {
   DEPTH_RICE_REFILL_STEP,
   DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
+  DOZE_MS,
   DRAG_THRESHOLD_PX,
   EAT_MS,
   EN,
   FAT_BURP_PETS,
   FAT_MS,
+  FX_MS,
   LAND_MS,
   NOTICE_MS,
   OUTFIT_STORAGE_KEY,
@@ -317,6 +319,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
     const [fat, setFat] = React.useState(false)
     const [bowlsFed, setBowlsFed] = React.useState(0)
+    const [fx, setFx] = React.useState('none') // 'none' | 'inflate' | 'deflate'
     const [landing, setLanding] = React.useState('none') // 'none' | 'normal' | 'heavy'
     const [isDragging, setIsDragging] = React.useState(false)
     const [tide, setTide] = React.useState(() => tideOf())
@@ -343,6 +346,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const petTimer = React.useRef(null)
     const eatTimer = React.useRef(null)
     const fatTimer = React.useRef(null)
+    const fxTimer = React.useRef(null)
     const landTimer = React.useRef(null)
     const noticeTimer = React.useRef(null)
     const depthTimer = React.useRef(null)
@@ -360,12 +364,22 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       }
     }
 
+    const triggerFx = (kind) => {
+      setFx(kind)
+      if (fxTimer.current !== null) clearTimeout(fxTimer.current)
+      fxTimer.current = setTimeout(() => {
+        fxTimer.current = null
+        setFx('none')
+      }, FX_MS)
+    }
+
     const deflateFat = (noticeKey, cueKind = 'burp') => {
       clearFatTimer()
       fatPetsRef.current = 0
       bowlsFedRef.current = 0
       setBowlsFed(0)
       setFat(false)
+      triggerFx('deflate')
       nextRiceAtRef.current = Math.max(DEPTH_RICE_THRESHOLD, metersRef.current + DEPTH_RICE_REFILL_STEP)
       if (noticeKey) showNotice(noticeKey)
       if (cueKind && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
@@ -422,6 +436,10 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
           eatTimer.current = null
         }
         clearFatTimer()
+        if (fxTimer.current !== null) {
+          clearTimeout(fxTimer.current)
+          fxTimer.current = null
+        }
         wasRunning.current = running
         elapsedMsRef.current = 0
         maxDepthRef.current = 0
@@ -435,6 +453,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         setRiceState('none')
         setBowlsFed(0)
         setFat(false)
+        setFx('none')
         setPetting(false)
         setPetTier(1)
         setNotice(null)
@@ -494,10 +513,13 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
           showNotice('depth.surfaced', { meters: finishedDepth })
         }
         phaseTimer.current = setTimeout(() => {
-          phaseTimer.current = null
           setCheerBig(false)
           setRecap(false)
-          setPhase(PHASE.SLEEP)
+          setPhase(PHASE.DOZE)
+          phaseTimer.current = setTimeout(() => {
+            phaseTimer.current = null
+            setPhase(PHASE.SLEEP)
+          }, DOZE_MS)
         }, CHEER_MS)
       }
     }, [running, sessionId])
@@ -556,6 +578,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         if (petTimer.current !== null) clearTimeout(petTimer.current)
         if (eatTimer.current !== null) clearTimeout(eatTimer.current)
         clearFatTimer()
+        if (fxTimer.current !== null) clearTimeout(fxTimer.current)
         if (landTimer.current !== null) clearTimeout(landTimer.current)
         if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
         if (dragCleanupRef.current !== null) dragCleanupRef.current()
@@ -819,6 +842,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
           fatRef.current = true
           fatPetsRef.current = 0
           setFat(true)
+          triggerFx('inflate')
           showNotice('fat.on')
           if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
             if (typeof audio.chimeAsync === 'function') audio.chimeAsync('bwoomp')
@@ -893,6 +917,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         'data-rice': riceState,
         'data-eat': riceState === 'eating' ? 'on' : 'off',
         'data-fat': fat ? 'on' : 'off',
+        'data-fx': fx,
         'data-bowls': String(bowlsFed),
         'data-dragging': isDragging ? 'on' : 'off',
         'data-landing': landing,

@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
       WORK: 'work',
       WAIT: 'wait',
       CHEER: 'cheer',
+      DOZE: 'doze',
     }
 
     /** Copy for UI labels, tooltips, and status chips; keys stay stable across locale switches. */
@@ -98,8 +99,10 @@ window.__ModuleLoader__.load({
     // Keep in sync with the CSS timeline in src/styles.js.
     const WAKE_MS = 620
     const CHEER_MS = 2800
+    const DOZE_MS = 620
     const PET_MS = 720
     const EAT_MS = 1800
+    const FX_MS = 650
     const NOTICE_MS = 1800
     const PET_COMBO_WINDOW_MS = 1400
     const PET_BOND_MILESTONE = 50
@@ -577,6 +580,7 @@ window.__ModuleLoader__.load({
       opacity:0; transition:opacity .16s linear;
     }
     .chan-root[data-phase="sleep"] .chan-eyes-closed,
+    .chan-root[data-phase="doze"] .chan-eyes-closed,
     .chan-root[data-phase="wake"] .chan-eyes-open,
     .chan-root[data-phase="work"] .chan-eyes-open,
     .chan-root[data-phase="wait"] .chan-eyes-open,
@@ -585,6 +589,7 @@ window.__ModuleLoader__.load({
     .chan-root[data-phase="work"] .chan-brows-calm,
     .chan-root[data-phase="wait"] .chan-brows-wait { opacity:1; }
     .chan-root[data-phase="sleep"] .chan-mouth-sleep,
+    .chan-root[data-phase="doze"] .chan-mouth-sleep,
     .chan-root[data-phase="wake"] .chan-mouth-smile,
     .chan-root[data-phase="work"] .chan-mouth-smile,
     .chan-root[data-phase="wait"] .chan-mouth-smile,
@@ -640,12 +645,20 @@ window.__ModuleLoader__.load({
     .chan-root[data-eat="on"] .chan-blush-eat,
     .chan-root[data-eat="on"] .chan-brows-calm,
     .chan-root[data-eat="on"] .chan-mouth-eat { opacity:1 !important; animation:none !important; }
-    .chan-root[data-eat="on"] .chan-body { animation:chan-chomp .38s ease-in-out infinite; }
+    .chan-root[data-eat="on"] .chan-body { animation:chan-eat-chomp .42s ease-in-out infinite; }
     .chan-root[data-eat="on"] .chan-tail { animation:chan-tail .38s ease-in-out infinite; }
     .chan-root[data-eat="on"] .chan-sparkles,
-    .chan-root[data-eat="on"] .chan-hearts { opacity:1; }
+    .chan-root[data-eat="on"] .chan-hearts,
+    .chan-root[data-eat="on"] .chan-rice-grains { opacity:1; }
     .chan-root[data-eat="on"] .chan-sparkle { animation:chan-sparkle .9s ease-in-out infinite; }
     .chan-root[data-eat="on"] .chan-heart { animation:chan-heart .7s ease-out infinite; }
+    .chan-grain { fill:#FFFFFF; stroke:var(--chan-ink); stroke-width:0.9; }
+    .chan-rice-grains, .chan-poof-bubbles, .chan-burp-jet { opacity:0; pointer-events:none; }
+    .chan-root[data-eat="on"] .chan-g1 { animation:chan-grain-l .62s ease-out infinite; }
+    .chan-root[data-eat="on"] .chan-g2 { animation:chan-grain-r .62s ease-out .12s infinite; }
+    .chan-root[data-eat="on"] .chan-g3 { animation:chan-grain-ul .58s ease-out .22s infinite; }
+    .chan-root[data-eat="on"] .chan-g4 { animation:chan-grain-ur .58s ease-out .06s infinite; }
+    .chan-root[data-eat="on"] .chan-g5 { animation:chan-grain-up .54s ease-out .16s infinite; }
     .chan-root[data-rice="offered"] .chan-chip { bottom:58px; }
     @media (max-width: 520px) {
       .chan-rice-btn { left:calc(50% + 38px); bottom:10px; }
@@ -674,8 +687,25 @@ window.__ModuleLoader__.load({
     .chan-root[data-fat="on"][data-pet="off"] .chan-tail { animation:chan-tail 6.1s ease-in-out infinite; }
     .chan-root[data-fat="on"][data-pet="on"] .chan-body { animation:chan-fat-jiggle .56s ease-in-out; }
 
+    /* Stage transition bursts: Big Fat Fish BOING inflate & bubble-sigh deflate. */
+    .chan-poof, .chan-burp-b { fill:var(--chan-bubble-fill); fill-opacity:.65; stroke:var(--chan-bubble-stroke); stroke-width:1.25; }
+    .chan-root[data-fx="inflate"] .chan-body { animation:chan-inflate-boing .65s cubic-bezier(.22,1,.36,1) !important; }
+    .chan-root[data-fx="inflate"] .chan-poof-bubbles { opacity:1; }
+    .chan-root[data-fx="inflate"] .chan-p1 { animation:chan-poof-l .62s ease-out both; }
+    .chan-root[data-fx="inflate"] .chan-p2 { animation:chan-poof-r .62s ease-out both; }
+    .chan-root[data-fx="inflate"] .chan-p3 { animation:chan-poof-dl .62s ease-out .05s both; }
+    .chan-root[data-fx="inflate"] .chan-p4 { animation:chan-poof-dr .62s ease-out .05s both; }
+    .chan-root[data-fx="inflate"] .chan-p5 { animation:chan-poof-ul .62s ease-out .08s both; }
+    .chan-root[data-fx="inflate"] .chan-p6 { animation:chan-poof-ur .62s ease-out .08s both; }
+    .chan-root[data-fx="deflate"] .chan-body { animation:chan-deflate-hop .62s cubic-bezier(.22,1,.36,1) !important; }
+    .chan-root[data-fx="deflate"] .chan-burp-jet { opacity:1; }
+    .chan-root[data-fx="deflate"] .chan-bj1 { animation:chan-burp-rise .58s ease-out both; }
+    .chan-root[data-fx="deflate"] .chan-bj2 { animation:chan-burp-rise .62s ease-out .07s both; }
+    .chan-root[data-fx="deflate"] .chan-bj3 { animation:chan-burp-rise .64s ease-out .14s both; }
+
     /* Body motion, prime-ratio durations so loops rarely sync robotically. */
     .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
+    .chan-root[data-phase="doze"] .chan-body { animation:chan-doze-settle .62s ease-out both; }
     .chan-root[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
     .chan-root[data-phase="work"] .chan-body { animation:chan-float 3.1s ease-in-out infinite; }
     .chan-root[data-phase="wait"] .chan-body { animation:chan-bob .9s ease-in-out infinite; }
@@ -688,6 +718,7 @@ window.__ModuleLoader__.load({
 
     /* Fin tail and hair follow the mood. */
     .chan-root[data-phase="sleep"] .chan-tail { animation:chan-tail 5.3s ease-in-out infinite; }
+    .chan-root[data-phase="doze"] .chan-tail { animation:chan-tail 3.2s ease-in-out infinite; }
     .chan-root[data-phase="work"] .chan-tail { animation:chan-tail 1.3s ease-in-out infinite; }
     .chan-root[data-phase="wait"] .chan-tail { animation:chan-tail 2.1s ease-in-out infinite; }
     .chan-root[data-phase="cheer"] .chan-tail { animation:chan-tail .7s ease-in-out infinite; }
@@ -722,7 +753,7 @@ window.__ModuleLoader__.load({
     .chan-root[data-phase="cheer"] .chan-note { animation:chan-note 3.7s ease-in-out infinite; }
     .chan-root[data-phase="work"] .chan-note-b,
     .chan-root[data-phase="cheer"] .chan-note-b { animation-delay:1.25s; }
-    .chan-root[data-phase="wait"] .chan-q { opacity:1; animation:chan-q 1.5s ease-in-out infinite; }
+    .chan-root[data-phase="wait"] .chan-q { opacity:1; animation:chan-q-in .24s cubic-bezier(.22,1,.36,1) both, chan-q 1.5s ease-in-out .24s infinite; }
     .chan-root[data-phase="cheer"] .chan-sparkles,
     .chan-root[data-pet="on"] .chan-sparkles { opacity:1; }
     .chan-root[data-phase="cheer"] .chan-sparkle,
@@ -737,11 +768,12 @@ window.__ModuleLoader__.load({
     .chan-root[data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
     .chan-root[data-pet="on"] .chan-heart-b { animation-delay:.16s; }
 
-    /* Hands: resting in sleep/wake/work, raised arm in wait, raised cheering arms in cheer. */
-    .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up { transition:opacity .18s linear; }
-    .chan-arms-cheer, .chan-hand-up { opacity:0; }
+    /* Hands: resting in sleep/wake/work, raised arm slides up in wait, raised cheering arms in cheer. */
+    .chan-arm-r, .chan-arms-rest, .chan-arms-cheer { transition:opacity .18s linear; }
+    .chan-hand-up { opacity:0; transform:translateY(6px); transition:opacity .18s linear, transform .24s cubic-bezier(.22,1,.36,1); }
+    .chan-arms-cheer { opacity:0; }
     .chan-root[data-phase="wait"] .chan-arm-r { opacity:0; }
-    .chan-root[data-phase="wait"] .chan-hand-up { opacity:1; }
+    .chan-root[data-phase="wait"] .chan-hand-up { opacity:1; transform:translateY(0); }
     .chan-root[data-phase="cheer"] .chan-arms-rest { opacity:0; }
     .chan-root[data-phase="cheer"] .chan-arms-cheer { opacity:1; }
     .chan-root[data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
@@ -824,6 +856,10 @@ window.__ModuleLoader__.load({
       62%  { opacity:1; transform:translate(2px, -5px); }
       100% { opacity:0; transform:translate(3px, -10px); }
     }
+    @keyframes chan-q-in {
+      from { opacity:0; transform:translateY(6px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
     @keyframes chan-q {
       0%, 100% { transform:translateY(0); }
       50%      { transform:translateY(-2.2px); }
@@ -880,9 +916,65 @@ window.__ModuleLoader__.load({
       35%  { opacity:0.85; }
       100% { opacity:0; transform:translateY(-4.5px); }
     }
-    @keyframes chan-chomp {
-      0%, 100% { transform:translateY(0); }
-      50%      { transform:translateY(-3.2px); }
+    @keyframes chan-eat-chomp {
+      0%   { transform:translateY(0); }
+      28%  { transform:translateY(-5.2px); }
+      62%  { transform:translateY(1.2px); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-doze-settle {
+      0%   { transform:translateY(-2.2px); }
+      58%  { transform:translateY(2.2px); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-inflate-boing {
+      0%   { transform:translateY(0); }
+      25%  { transform:translateY(-5.5px); }
+      52%  { transform:translateY(4.5px); }
+      78%  { transform:translateY(-1.6px); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-deflate-hop {
+      0%   { transform:translateY(2px); }
+      40%  { transform:translateY(-5px); }
+      75%  { transform:translateY(.8px); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-grain-l {
+      0%   { opacity:0; transform:translate(8px, 6px); }
+      25%  { opacity:1; }
+      100% { opacity:0; transform:translate(-10px, -10px); }
+    }
+    @keyframes chan-grain-r {
+      0%   { opacity:0; transform:translate(-8px, 6px); }
+      25%  { opacity:1; }
+      100% { opacity:0; transform:translate(10px, -10px); }
+    }
+    @keyframes chan-grain-ul {
+      0%   { opacity:0; transform:translate(4px, 8px); }
+      25%  { opacity:1; }
+      100% { opacity:0; transform:translate(-6px, -14px); }
+    }
+    @keyframes chan-grain-ur {
+      0%   { opacity:0; transform:translate(-4px, 8px); }
+      25%  { opacity:1; }
+      100% { opacity:0; transform:translate(6px, -14px); }
+    }
+    @keyframes chan-grain-up {
+      0%   { opacity:0; transform:translateY(8px); }
+      25%  { opacity:1; }
+      100% { opacity:0; transform:translateY(-15px); }
+    }
+    @keyframes chan-poof-l  { 0% { opacity:.95; transform:translate(8px, 0); } 100% { opacity:0; transform:translate(-12px, -4px); } }
+    @keyframes chan-poof-r  { 0% { opacity:.95; transform:translate(-8px, 0); } 100% { opacity:0; transform:translate(12px, -4px); } }
+    @keyframes chan-poof-dl { 0% { opacity:.95; transform:translate(6px, -4px); } 100% { opacity:0; transform:translate(-10px, 6px); } }
+    @keyframes chan-poof-dr { 0% { opacity:.95; transform:translate(-6px, -4px); } 100% { opacity:0; transform:translate(10px, 6px); } }
+    @keyframes chan-poof-ul { 0% { opacity:.95; transform:translate(4px, 4px); } 100% { opacity:0; transform:translate(-8px, -10px); } }
+    @keyframes chan-poof-ur { 0% { opacity:.95; transform:translate(-4px, 4px); } 100% { opacity:0; transform:translate(8px, -10px); } }
+    @keyframes chan-burp-rise {
+      0%   { opacity:0; transform:translate(-4px, 6px); }
+      30%  { opacity:.95; }
+      100% { opacity:0; transform:translate(8px, -14px); }
     }
     @keyframes chan-fat-breathe {
       0%, 100% { transform:translateY(0); }
@@ -916,6 +1008,7 @@ window.__ModuleLoader__.load({
       .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
       .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
       .chan-rice-btn, .chan-steam, .chan-fat-belly, .chan-fat-cheeks, .chan-shadow-fat, .chan-shadow-norm,
+      .chan-rice-grains, .chan-grain, .chan-poof-bubbles, .chan-poof, .chan-burp-jet, .chan-burp-b,
       .chan-floating, .chan-drop-zone,
       .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
       .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
@@ -923,7 +1016,8 @@ window.__ModuleLoader__.load({
       .chan-depth-fill { animation:none !important; transition:none !important; }
       /* Calm Tide parity: keep one static signifier visible per active state. */
       .chan-z2, .chan-z3, .chan-b1, .chan-b3, .chan-note,
-      .chan-sparkle-a, .chan-sparkle-c, .chan-sparkle-d, .chan-heart-b, .chan-spout { opacity:0 !important; }
+      .chan-sparkle-a, .chan-sparkle-c, .chan-sparkle-d, .chan-heart-b, .chan-spout,
+      .chan-rice-grains, .chan-poof-bubbles, .chan-burp-jet { opacity:0 !important; }
       .chan-root[data-phase="sleep"] .chan-z1,
       .chan-root[data-phase="work"] .chan-b2,
       .chan-root[data-phase="cheer"] .chan-sparkle-b,
@@ -2104,6 +2198,38 @@ window.__ModuleLoader__.load({
               strokeLinejoin: 'round',
             }),
           ),
+
+          // Flying rice grains popping around the bowl when eating.
+          h(
+            'g',
+            { className: 'chan-rice-grains' },
+            h('ellipse', { className: 'chan-grain chan-g1', cx: 44, cy: 76, rx: 2.2, ry: 1.15, transform: 'rotate(-28 44 76)' }),
+            h('ellipse', { className: 'chan-grain chan-g2', cx: 76, cy: 76, rx: 2.2, ry: 1.15, transform: 'rotate(26 76 76)' }),
+            h('ellipse', { className: 'chan-grain chan-g3', cx: 52, cy: 71, rx: 1.9, ry: 1.0, transform: 'rotate(-14 52 71)' }),
+            h('ellipse', { className: 'chan-grain chan-g4', cx: 68, cy: 71, rx: 1.9, ry: 1.0, transform: 'rotate(18 68 71)' }),
+            h('ellipse', { className: 'chan-grain chan-g5', cx: 60, cy: 70, rx: 2.0, ry: 1.05 }),
+          ),
+
+          // Radial bubble poof when puffing up into Big Fat Fish mode.
+          h(
+            'g',
+            { className: 'chan-poof-bubbles' },
+            h('circle', { className: 'chan-poof chan-p1', cx: 30, cy: 84, r: 3.4 }),
+            h('circle', { className: 'chan-poof chan-p2', cx: 90, cy: 84, r: 3.4 }),
+            h('circle', { className: 'chan-poof chan-p3', cx: 26, cy: 96, r: 2.6 }),
+            h('circle', { className: 'chan-poof chan-p4', cx: 94, cy: 96, r: 2.6 }),
+            h('circle', { className: 'chan-poof chan-p5', cx: 38, cy: 106, r: 2.2 }),
+            h('circle', { className: 'chan-poof chan-p6', cx: 82, cy: 106, r: 2.2 }),
+          ),
+
+          // Rising bubble sigh jet when deflating from Big Fat Fish back to normal.
+          h(
+            'g',
+            { className: 'chan-burp-jet' },
+            h('circle', { className: 'chan-burp-b chan-bj1', cx: 74, cy: 66, r: 2.4 }),
+            h('circle', { className: 'chan-burp-b chan-bj2', cx: 82, cy: 59, r: 3.3 }),
+            h('circle', { className: 'chan-burp-b chan-bj3', cx: 90, cy: 52, r: 2.1 }),
+          ),
         )
       }
 
@@ -2841,6 +2967,7 @@ window.__ModuleLoader__.load({
         const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
         const [fat, setFat] = React.useState(false)
         const [bowlsFed, setBowlsFed] = React.useState(0)
+        const [fx, setFx] = React.useState('none') // 'none' | 'inflate' | 'deflate'
         const [landing, setLanding] = React.useState('none') // 'none' | 'normal' | 'heavy'
         const [isDragging, setIsDragging] = React.useState(false)
         const [tide, setTide] = React.useState(() => tideOf())
@@ -2867,6 +2994,7 @@ window.__ModuleLoader__.load({
         const petTimer = React.useRef(null)
         const eatTimer = React.useRef(null)
         const fatTimer = React.useRef(null)
+        const fxTimer = React.useRef(null)
         const landTimer = React.useRef(null)
         const noticeTimer = React.useRef(null)
         const depthTimer = React.useRef(null)
@@ -2884,12 +3012,22 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const triggerFx = (kind) => {
+          setFx(kind)
+          if (fxTimer.current !== null) clearTimeout(fxTimer.current)
+          fxTimer.current = setTimeout(() => {
+            fxTimer.current = null
+            setFx('none')
+          }, FX_MS)
+        }
+
         const deflateFat = (noticeKey, cueKind = 'burp') => {
           clearFatTimer()
           fatPetsRef.current = 0
           bowlsFedRef.current = 0
           setBowlsFed(0)
           setFat(false)
+          triggerFx('deflate')
           nextRiceAtRef.current = Math.max(DEPTH_RICE_THRESHOLD, metersRef.current + DEPTH_RICE_REFILL_STEP)
           if (noticeKey) showNotice(noticeKey)
           if (cueKind && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
@@ -2946,6 +3084,10 @@ window.__ModuleLoader__.load({
               eatTimer.current = null
             }
             clearFatTimer()
+            if (fxTimer.current !== null) {
+              clearTimeout(fxTimer.current)
+              fxTimer.current = null
+            }
             wasRunning.current = running
             elapsedMsRef.current = 0
             maxDepthRef.current = 0
@@ -2959,6 +3101,7 @@ window.__ModuleLoader__.load({
             setRiceState('none')
             setBowlsFed(0)
             setFat(false)
+            setFx('none')
             setPetting(false)
             setPetTier(1)
             setNotice(null)
@@ -3018,10 +3161,13 @@ window.__ModuleLoader__.load({
               showNotice('depth.surfaced', { meters: finishedDepth })
             }
             phaseTimer.current = setTimeout(() => {
-              phaseTimer.current = null
               setCheerBig(false)
               setRecap(false)
-              setPhase(PHASE.SLEEP)
+              setPhase(PHASE.DOZE)
+              phaseTimer.current = setTimeout(() => {
+                phaseTimer.current = null
+                setPhase(PHASE.SLEEP)
+              }, DOZE_MS)
             }, CHEER_MS)
           }
         }, [running, sessionId])
@@ -3080,6 +3226,7 @@ window.__ModuleLoader__.load({
             if (petTimer.current !== null) clearTimeout(petTimer.current)
             if (eatTimer.current !== null) clearTimeout(eatTimer.current)
             clearFatTimer()
+            if (fxTimer.current !== null) clearTimeout(fxTimer.current)
             if (landTimer.current !== null) clearTimeout(landTimer.current)
             if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
             if (dragCleanupRef.current !== null) dragCleanupRef.current()
@@ -3343,6 +3490,7 @@ window.__ModuleLoader__.load({
               fatRef.current = true
               fatPetsRef.current = 0
               setFat(true)
+              triggerFx('inflate')
               showNotice('fat.on')
               if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
                 if (typeof audio.chimeAsync === 'function') audio.chimeAsync('bwoomp')
@@ -3417,6 +3565,7 @@ window.__ModuleLoader__.load({
             'data-rice': riceState,
             'data-eat': riceState === 'eating' ? 'on' : 'off',
             'data-fat': fat ? 'on' : 'off',
+            'data-fx': fx,
             'data-bowls': String(bowlsFed),
             'data-dragging': isDragging ? 'on' : 'off',
             'data-landing': landing,

@@ -6,6 +6,7 @@ export const PHASE = {
   WORK: 'work',
   WAIT: 'wait',
   CHEER: 'cheer',
+  DOZE: 'doze',
 }
 
 /** Copy for UI labels, tooltips, and status chips; keys stay stable across locale switches. */
@@ -84,8 +85,10 @@ export const FR = {
 // Keep in sync with the CSS timeline in src/styles.js.
 export const WAKE_MS = 620
 export const CHEER_MS = 2800
+export const DOZE_MS = 620
 export const PET_MS = 720
 export const EAT_MS = 1800
+export const FX_MS = 650
 export const NOTICE_MS = 1800
 export const PET_COMBO_WINDOW_MS = 1400
 export const PET_BOND_MILESTONE = 50

@@ -26,7 +26,7 @@ frame.
 | `cheer` | le tour vient de finir | yeux joyeux `> <`, bouche rieuse, bras levés, étincelles et notes (2,8 s) |
 | `pet` | tu cliques sur elle | saut de joie, yeux `^ ^`, sourire `ω`, cœurs, étincelles et combos rapides (0,72 s) |
 
-`wake` enchaîne sur `work` ou `wait` ; `cheer` retombe sur `sleep`.
+`wake` enchaîne sur `work` ou `wait` ; `cheer` passe par un court `doze` d'endormissement (0,62 s) avant de retomber sur `sleep`.
 
 ## Ce qu'elle fait en plus du personnage
 

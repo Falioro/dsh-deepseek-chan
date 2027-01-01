@@ -19,11 +19,13 @@ import {
   DEPTH_RICE_REFILL_STEP,
   DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
+  DOZE_MS,
   EAT_MS,
   EMPTY_STATUS,
   EN,
   FAT_MS,
   FR,
+  FX_MS,
   OUTFITS,
   PHASE,
   SPOT_STORAGE_KEY,
@@ -569,11 +571,14 @@ test('lifecycle: cheer does not deadlock when waiting flips; sessionId switch re
     tree = harness.flush()
     assert.equal(tree.props['data-phase'], PHASE.CHEER)
 
-    // Regression: waiting flips to false mid-cheer -> MUST STILL settle to SLEEP!
+    // Regression: waiting flips to false mid-cheer -> MUST transition through DOZE to SLEEP!
     statusMap = new Map([['a', { running: false, pendingInteraction: false }]])
     tree = harness.flush()
     assert.equal(tree.props['data-phase'], PHASE.CHEER)
     timers.advance(CHEER_MS)
+    tree = harness.flush()
+    assert.equal(tree.props['data-phase'], PHASE.DOZE)
+    timers.advance(DOZE_MS)
     tree = harness.flush()
     assert.equal(tree.props['data-phase'], PHASE.SLEEP)
 
@@ -643,17 +648,25 @@ test('lifecycle: cheer does not deadlock when waiting flips; sessionId switch re
     timers.advance(EAT_MS)
     tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
     assert.equal(tree.props['data-fat'], 'on')
+    assert.equal(tree.props['data-fx'], 'inflate')
     assert.equal(tree.children.find((c) => c?.props?.className === 'chan-chip').children[0], EN['fat.on'])
+    timers.advance(FX_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-fx'], 'none')
 
-    // 3 pets while fat -> burp-deflate immediately!
+    // 3 pets while fat -> burp-deflate immediately with deflate fx!
     const fatBtn = tree.children.find((c) => c?.props?.className === 'chan-hit')
     fatBtn.props.onClick({})
     fatBtn.props.onClick({})
     fatBtn.props.onClick({})
     tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
     assert.equal(tree.props['data-fat'], 'off')
+    assert.equal(tree.props['data-fx'], 'deflate')
     assert.equal(tree.props['data-bowls'], '0')
     assert.equal(tree.children.find((c) => c?.props?.className === 'chan-chip').children[0], EN['fat.burp'])
+    timers.advance(FX_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-fx'], 'none')
 
     // Sanity-check auto-digest constant is positive
     assert.equal(FAT_MS, 15000)
@@ -708,6 +721,10 @@ test('styles: .chan-root scoped, palettes, zones, tides, and reduced-motion pari
     '.chan-mouth-eat',
     '.chan-root[data-fat="on"]',
     '.chan-fat-belly',
+    '.chan-root[data-fx="inflate"]',
+    '.chan-root[data-fx="deflate"]',
+    '.chan-root[data-phase="doze"]',
+    '.chan-rice-grains',
     '.chan-drop-zone',
     '.chan-floating',
     '@keyframes chan-heavy-land',

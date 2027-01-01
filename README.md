@@ -24,7 +24,7 @@ no canvas, no animation library, and no per-frame JavaScript.
 | `cheer` | the turn just ended | joyful `> <` eyes, laughing mouth, raised arms, sparkles and notes (2.8 s) |
 | `pet` | you click her | happy hop, `^ ^` eyes, `ω` smile, hearts, sparkles, rapid-click combos (0.72 s) |
 
-`wake` chains into `work` or `wait`; `cheer` settles back to `sleep`.
+`wake` chains into `work` or `wait`; `cheer` eases through a brief `doze` settle (0.62 s) back to `sleep`.
 
 ## Beyond the character
 

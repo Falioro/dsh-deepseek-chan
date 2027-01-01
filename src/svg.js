@@ -1169,6 +1169,38 @@ export function createArt(h) {
           strokeLinejoin: 'round',
         }),
       ),
+
+      // Flying rice grains popping around the bowl when eating.
+      h(
+        'g',
+        { className: 'chan-rice-grains' },
+        h('ellipse', { className: 'chan-grain chan-g1', cx: 44, cy: 76, rx: 2.2, ry: 1.15, transform: 'rotate(-28 44 76)' }),
+        h('ellipse', { className: 'chan-grain chan-g2', cx: 76, cy: 76, rx: 2.2, ry: 1.15, transform: 'rotate(26 76 76)' }),
+        h('ellipse', { className: 'chan-grain chan-g3', cx: 52, cy: 71, rx: 1.9, ry: 1.0, transform: 'rotate(-14 52 71)' }),
+        h('ellipse', { className: 'chan-grain chan-g4', cx: 68, cy: 71, rx: 1.9, ry: 1.0, transform: 'rotate(18 68 71)' }),
+        h('ellipse', { className: 'chan-grain chan-g5', cx: 60, cy: 70, rx: 2.0, ry: 1.05 }),
+      ),
+
+      // Radial bubble poof when puffing up into Big Fat Fish mode.
+      h(
+        'g',
+        { className: 'chan-poof-bubbles' },
+        h('circle', { className: 'chan-poof chan-p1', cx: 30, cy: 84, r: 3.4 }),
+        h('circle', { className: 'chan-poof chan-p2', cx: 90, cy: 84, r: 3.4 }),
+        h('circle', { className: 'chan-poof chan-p3', cx: 26, cy: 96, r: 2.6 }),
+        h('circle', { className: 'chan-poof chan-p4', cx: 94, cy: 96, r: 2.6 }),
+        h('circle', { className: 'chan-poof chan-p5', cx: 38, cy: 106, r: 2.2 }),
+        h('circle', { className: 'chan-poof chan-p6', cx: 82, cy: 106, r: 2.2 }),
+      ),
+
+      // Rising bubble sigh jet when deflating from Big Fat Fish back to normal.
+      h(
+        'g',
+        { className: 'chan-burp-jet' },
+        h('circle', { className: 'chan-burp-b chan-bj1', cx: 74, cy: 66, r: 2.4 }),
+        h('circle', { className: 'chan-burp-b chan-bj2', cx: 82, cy: 59, r: 3.3 }),
+        h('circle', { className: 'chan-burp-b chan-bj3', cx: 90, cy: 52, r: 2.1 }),
+      ),
     )
   }
 
