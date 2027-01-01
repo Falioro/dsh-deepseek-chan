@@ -195,8 +195,8 @@ export const CSS = `
 }
 
 /* Faces: every expression is drawn, the phase picks which one is visible. */
-.chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
-.chan-brows-calm, .chan-brows-wait,
+.chan-eyes-open, .chan-eyes-eat, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+.chan-brows-calm, .chan-brows-wait, .chan-blush-eat,
 .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
 .chan-mouth-eat {
   opacity:0; transition:opacity .16s linear;
@@ -249,20 +249,22 @@ export const CSS = `
 .chan-steam-2 { animation-delay:.45s; }
 .chan-steam-3 { animation-delay:.9s; }
 .chan-root[data-eat="on"] .chan-rice-btn {
-  animation:none; transform:translate(-67px, 8px); pointer-events:none;
+  animation:none; transform:translate(-67px, 14px); pointer-events:none;
 }
+.chan-root[data-eat="on"] .chan-eyes-open,
 .chan-root[data-eat="on"] .chan-eyes-closed,
 .chan-root[data-eat="on"] .chan-eyes-happy,
 .chan-root[data-eat="on"] .chan-eyes-cheer,
-.chan-root[data-eat="on"] .chan-brows-calm,
+.chan-root[data-eat="on"] .chan-blush,
 .chan-root[data-eat="on"] .chan-brows-wait,
 .chan-root[data-eat="on"] .chan-mouth-smile,
 .chan-root[data-eat="on"] .chan-mouth-sleep,
 .chan-root[data-eat="on"] .chan-mouth-sing,
 .chan-root[data-eat="on"] .chan-mouth-pet { opacity:0 !important; animation:none !important; }
-.chan-root[data-eat="on"] .chan-eyes-open,
+.chan-root[data-eat="on"] .chan-eyes-eat,
+.chan-root[data-eat="on"] .chan-blush-eat,
+.chan-root[data-eat="on"] .chan-brows-calm,
 .chan-root[data-eat="on"] .chan-mouth-eat { opacity:1 !important; animation:none !important; }
-.chan-root[data-eat="on"] .chan-blush { opacity:1; }
 .chan-root[data-eat="on"] .chan-body { animation:chan-chomp .38s ease-in-out infinite; }
 .chan-root[data-eat="on"] .chan-tail { animation:chan-tail .38s ease-in-out infinite; }
 .chan-root[data-eat="on"] .chan-sparkles,
@@ -533,8 +535,8 @@ export const CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
-  .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
-  .chan-brows-calm, .chan-brows-wait,
+  .chan-eyes-open, .chan-eyes-eat, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+  .chan-brows-calm, .chan-brows-wait, .chan-blush-eat,
   .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
   .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
   .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,

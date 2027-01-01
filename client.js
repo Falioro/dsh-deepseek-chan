@@ -570,8 +570,8 @@ window.__ModuleLoader__.load({
     }
 
     /* Faces: every expression is drawn, the phase picks which one is visible. */
-    .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
-    .chan-brows-calm, .chan-brows-wait,
+    .chan-eyes-open, .chan-eyes-eat, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+    .chan-brows-calm, .chan-brows-wait, .chan-blush-eat,
     .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
     .chan-mouth-eat {
       opacity:0; transition:opacity .16s linear;
@@ -624,20 +624,22 @@ window.__ModuleLoader__.load({
     .chan-steam-2 { animation-delay:.45s; }
     .chan-steam-3 { animation-delay:.9s; }
     .chan-root[data-eat="on"] .chan-rice-btn {
-      animation:none; transform:translate(-67px, 8px); pointer-events:none;
+      animation:none; transform:translate(-67px, 14px); pointer-events:none;
     }
+    .chan-root[data-eat="on"] .chan-eyes-open,
     .chan-root[data-eat="on"] .chan-eyes-closed,
     .chan-root[data-eat="on"] .chan-eyes-happy,
     .chan-root[data-eat="on"] .chan-eyes-cheer,
-    .chan-root[data-eat="on"] .chan-brows-calm,
+    .chan-root[data-eat="on"] .chan-blush,
     .chan-root[data-eat="on"] .chan-brows-wait,
     .chan-root[data-eat="on"] .chan-mouth-smile,
     .chan-root[data-eat="on"] .chan-mouth-sleep,
     .chan-root[data-eat="on"] .chan-mouth-sing,
     .chan-root[data-eat="on"] .chan-mouth-pet { opacity:0 !important; animation:none !important; }
-    .chan-root[data-eat="on"] .chan-eyes-open,
+    .chan-root[data-eat="on"] .chan-eyes-eat,
+    .chan-root[data-eat="on"] .chan-blush-eat,
+    .chan-root[data-eat="on"] .chan-brows-calm,
     .chan-root[data-eat="on"] .chan-mouth-eat { opacity:1 !important; animation:none !important; }
-    .chan-root[data-eat="on"] .chan-blush { opacity:1; }
     .chan-root[data-eat="on"] .chan-body { animation:chan-chomp .38s ease-in-out infinite; }
     .chan-root[data-eat="on"] .chan-tail { animation:chan-tail .38s ease-in-out infinite; }
     .chan-root[data-eat="on"] .chan-sparkles,
@@ -908,8 +910,8 @@ window.__ModuleLoader__.load({
 
     @media (prefers-reduced-motion: reduce) {
       .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
-      .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
-      .chan-brows-calm, .chan-brows-wait,
+      .chan-eyes-open, .chan-eyes-eat, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+      .chan-brows-calm, .chan-brows-wait, .chan-blush-eat,
       .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
       .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
       .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
@@ -1006,6 +1008,47 @@ window.__ModuleLoader__.load({
           fill: 'none',
           className: 'chan-ink',
           strokeWidth: 3.0,
+          strokeLinecap: 'round',
+        }),
+      )
+    }
+
+    /** Half-lidded blissfully stunned eating eye matching the giant-mouth gag. */
+    function eatEye(h, cx, cy, idPrefix = 'chan') {
+      return h(
+        'g',
+        null,
+        h('ellipse', { cx, cy: cy + 0.6, rx: 7.3, ry: 4.7, fill: '#FFFFFF' }),
+        h('ellipse', {
+          cx,
+          cy: cy + 0.7,
+          rx: 6.7,
+          ry: 4.4,
+          fill: `url(#${idPrefix}-eye)`,
+          className: 'chan-ink',
+          strokeWidth: 1.55,
+        }),
+        h('ellipse', {
+          cx,
+          cy: cy + 2.5,
+          rx: 4.8,
+          ry: 2.0,
+          fill: `url(#${idPrefix}-eye-hi)`,
+          opacity: 0.95,
+        }),
+        // Upper-left bright white dot + tiny 4-point star sparkle in lower-right
+        h('ellipse', { cx: cx - 2.6, cy: cy - 0.5, rx: 2.2, ry: 1.4, fill: '#FFFFFF', opacity: 0.96 }),
+        h('path', { d: star(cx + 2.7, cy + 2.2, 1.85), fill: '#FFFFFF', opacity: 0.96 }),
+        // Flat skin lid mask + thick upper lash bar cleanly clipping the top of the iris
+        h('path', {
+          d: `M${cx - 8.0} ${cy - 4.8} L${cx + 8.0} ${cy - 4.8} L${cx + 8.0} ${cy - 2.6} L${cx - 8.0} ${cy - 2.6} Z`,
+          fill: '#FFE9DC',
+        }),
+        h('path', {
+          d: `M${cx - 7.8} ${cy - 2.7} Q${cx} ${cy - 3.1} ${cx + 7.8} ${cy - 2.7}`,
+          fill: 'none',
+          className: 'chan-ink',
+          strokeWidth: 2.8,
           strokeLinecap: 'round',
         }),
       )
@@ -1635,6 +1678,21 @@ window.__ModuleLoader__.load({
               }),
             ),
 
+            // Raised outer blush cheeks framing the giant open eating mouth.
+            h(
+              'g',
+              { className: 'chan-blush-eat' },
+              h('ellipse', { cx: 39.2, cy: 60.2, rx: 5.0, ry: 2.6, fill: '#FFA8B8', opacity: 0.88 }),
+              h('ellipse', { cx: 80.8, cy: 60.2, rx: 5.0, ry: 2.6, fill: '#FFA8B8', opacity: 0.88 }),
+              h('path', {
+                d: 'M37.2 60.8 L38.2 59.2 M39.6 61.0 L40.6 59.4 M79.4 61.0 L80.4 59.4 M81.8 60.8 L82.8 59.2',
+                stroke: '#E86B86',
+                strokeWidth: 0.95,
+                strokeLinecap: 'round',
+                opacity: 0.78,
+              }),
+            ),
+
             // Puffy mochi cheeks + tiny stray rice grain glued to cheek in Big Fat Fish mode!
             h(
               'g',
@@ -1700,6 +1758,7 @@ window.__ModuleLoader__.load({
 
             // Expressions.
             h('g', { className: 'chan-eyes-open' }, openEye(h, 48.2, 57.5, idPrefix), openEye(h, 71.8, 57.5, idPrefix)),
+            h('g', { className: 'chan-eyes-eat' }, eatEye(h, 48.0, 53.6, idPrefix), eatEye(h, 72.0, 53.6, idPrefix)),
             h('g', { className: 'chan-eyes-closed' }, closedEye(h, 48.2, 58), closedEye(h, 71.8, 58)),
             h('g', { className: 'chan-eyes-cheer' }, cheerEye(h, 48.2, 57.5, 'l'), cheerEye(h, 71.8, 57.5, 'r')),
             h('g', { className: 'chan-eyes-happy' }, happyEye(h, 48.2, 58), happyEye(h, 71.8, 58)),
@@ -1743,23 +1802,30 @@ window.__ModuleLoader__.load({
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
             }),
-            // Iconic giant open chibi mouth (smooth wavy top arch + coral interior + wide soft pink tongue).
+            // Iconic giant open chibi mouth: crisp cupid-peak upper arch, coral cavity,
+            // wide rounded pink tongue, and subtle open-bottom burgundy stroke inside the face.
             h(
               'g',
               { className: 'chan-mouth-eat' },
               h('path', {
                 d:
-                  'M45.5 64.5 Q53.0 63.0 60 60.6 Q67.0 63.0 74.5 64.5 ' +
-                  'C76.6 70.8 72.8 77.2 60 77.4 C47.2 77.2 43.4 70.8 45.5 64.5 Z',
-                fill: '#D84B64',
-                stroke: '#8A2842',
-                strokeWidth: 1.85,
-                strokeLinejoin: 'round',
+                  'M48.0 60.4 Q54.2 61.4 60 58.6 Q65.8 61.4 72.0 60.4 ' +
+                  'C76.2 65.4 74.6 73.6 60 73.9 C45.4 73.6 43.8 65.4 48.0 60.4 Z',
+                fill: '#DC5670',
               }),
-              // Soft wide rounded pink tongue filling lower curve
+              // Huge soft rounded pink tongue filling lower dome
               h('path', {
-                d: 'M48.2 71.8 Q60 64.2 71.8 71.8 C69.8 75.8 65.4 77.0 60 77.0 C54.6 77.0 50.2 75.8 48.2 71.8 Z',
-                fill: '#F1889C',
+                d: 'M46.4 68.4 Q60 62.0 73.6 68.4 C72.2 72.5 67.4 73.7 60 73.9 C52.6 73.7 47.8 72.5 46.4 68.4 Z',
+                fill: '#F896A8',
+              }),
+              // Clean burgundy contour with delicate anime break at bottom center
+              h('path', {
+                d: 'M57.2 73.8 C45.6 73.1 43.8 65.4 48.0 60.4 Q54.2 61.4 60 58.6 Q65.8 61.4 72.0 60.4 C76.2 65.4 74.4 73.1 62.8 73.8',
+                fill: 'none',
+                stroke: '#8D2842',
+                strokeWidth: 1.75,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
               }),
             ),
 
