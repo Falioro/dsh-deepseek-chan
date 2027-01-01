@@ -31,6 +31,7 @@ import {
   WAKE_MS,
   depthFillPercent,
   depthZoneOf,
+  detectLocale,
   diffEndedIds,
   diffStartedIds,
   formatMessage,
@@ -38,6 +39,7 @@ import {
   isStallDepth,
   nearestSpot,
   nextOutfitOverride,
+  normalizeLocaleTag,
   normalizeSpot,
   outfitOf,
   resolveOutfit,
@@ -47,6 +49,7 @@ import {
   selectWaitingIdsKey,
   statusOf,
   tideOf,
+  translateFor,
 } from '../src/constants.js'
 import { CSS } from '../src/styles.js'
 import { createArt, createRiceBowl, heart, star } from '../src/svg.js'
@@ -825,6 +828,39 @@ test('generated client.js matches src/*.js and runs as a classic script', () => 
   const overlayEl = overlaySlot.render({})
   assert.equal(typeof overlayEl.type, 'function')
   assert.equal(overlayEl.type(overlayEl.props), null)
+})
+
+test('locale: detects EN/FR from active locale, html lang, or navigator', () => {
+  assert.equal(normalizeLocaleTag('fr'), 'fr')
+  assert.equal(normalizeLocaleTag('fr-FR'), 'fr')
+  assert.equal(normalizeLocaleTag('fr_CA'), 'fr')
+  assert.equal(normalizeLocaleTag('en-GB'), 'en')
+  assert.equal(normalizeLocaleTag('ja-JP'), null)
+
+  // DSH active locale takes precedence
+  assert.equal(
+    detectLocale('fr-FR', { navigator: { language: 'en-US' } }),
+    'fr',
+  )
+  // Fallback to <html lang>
+  assert.equal(
+    detectLocale('', { document: { documentElement: { lang: 'fr-CA' } }, navigator: { language: 'en-US' } }),
+    'fr',
+  )
+  // Fallback to navigator.languages
+  assert.equal(
+    detectLocale('', { navigator: { languages: ['ja-JP', 'fr-FR', 'en-US'], language: 'en-US' } }),
+    'fr',
+  )
+  // Fallback to navigator.language
+  assert.equal(detectLocale(null, { navigator: { language: 'fr' } }), 'fr')
+  // Default English
+  assert.equal(detectLocale(null, { navigator: { language: 'es-ES' } }), 'en')
+
+  assert.equal(translateFor('fr', 'pet'), FR.pet)
+  assert.equal(translateFor('en', 'pet'), EN.pet)
+  assert.equal(translateFor('fr', 'rice.nom'), FR['rice.nom'])
+  assert.equal(translateFor('en', 'fat.on'), EN['fat.on'])
 })
 
 test('drag-and-drop: 6 snap zones, persistence, Alt+click home, and SpotOverlay guides', () => {

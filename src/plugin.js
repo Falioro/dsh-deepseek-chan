@@ -1,6 +1,6 @@
 import { createChimeController } from './audio.js'
 import { createComponents } from './components.js'
-import { EN, FR } from './constants.js'
+import { EN, FR, detectLocale, translateFor } from './constants.js'
 import { CSS } from './styles.js'
 import { createArt, createRiceBowl } from './svg.js'
 
@@ -19,10 +19,26 @@ export function createPlugin(React, win) {
       ctx.effect(() => ctx.locale.register('deepseek-chan', 'en', EN))
       ctx.effect(() => ctx.locale.register('deepseek-chan', 'fr', FR))
       ctx.effect(() => () => audio.dispose())
-      const translate = (key) => t(key)
+      const readActive = () => {
+        try {
+          return ctx.locale.getSnapshot()?.active ?? ''
+        } catch {
+          return ''
+        }
+      }
+      const translate = (key) => {
+        const lang = detectLocale(readActive(), win)
+        const value = t(key)
+        if (typeof value !== 'string' || value.length === 0 || value === key) {
+          return translateFor(lang, key)
+        }
+        // If DSH missed a regional tag (e.g. `fr-FR` fell back to English copy), serve the detected language.
+        if (lang === 'fr' && value === EN[key] && FR[key] !== EN[key]) return FR[key]
+        if (lang === 'en' && value === FR[key] && EN[key] !== FR[key]) return EN[key]
+        return value
+      }
       const subscribe = (callback) => ctx.locale.subscribe(callback)
-      const useLocale = () =>
-        React.useSyncExternalStore(subscribe, () => ctx.locale.getSnapshot().active)
+      const useLocale = () => React.useSyncExternalStore(subscribe, readActive)
 
       ctx.slots.inject('conversation.composer.dock', () =>
         ctx.slots.register(

@@ -26,6 +26,7 @@ import {
   WAKE_MS,
   depthFillPercent,
   depthZoneOf,
+  detectLocale,
   diffEndedIds,
   diffStartedIds,
   formatMessage,
@@ -40,6 +41,7 @@ import {
   selectWaitingIdsKey,
   statusOf,
   tideOf,
+  translateFor,
 } from './constants.js'
 
 /** Shared drag-spot and active-session store syncing dock, overlay, and tabs. */
@@ -143,7 +145,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     return React.useSyncExternalStore(NEVER_SOURCE.subscribe, NEVER_SOURCE.getSnapshot)
   }
   function useNeverLocale() {
-    return React.useSyncExternalStore(NEVER_SOURCE.subscribe, () => 'en')
+    return React.useSyncExternalStore(NEVER_SOURCE.subscribe, () => detectLocale(null, win))
   }
 
   const readJsonMap = (key) => {
@@ -271,13 +273,13 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
   }
 
   function Chan(props) {
-    const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+    const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
+    const activeLocale = useLocale()
+    const fallbackLang = detectLocale(activeLocale, win)
+    const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
     const useStatus =
       typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverKey
-    const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
     const sessionId = props.sessionId
-
-    useLocale()
 
     const running = useStatus((map) => statusOf(map, sessionId).running === true) === true
     const waiting = Boolean(
@@ -844,7 +846,10 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
   /** Overlay host: renders the 6 snap guides while dragging and floating Chan when off-dock. */
   function SpotOverlay(props) {
     const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
-    const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+    const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
+    const activeLocale = useLocale()
+    const fallbackLang = detectLocale(activeLocale, win)
+    const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
     const w = Number(win?.innerWidth) || 1280
     const hgt = Number(win?.innerHeight) || 720
     const rects = getSpotRects(w, hgt, snap.dockRect)

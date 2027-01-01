@@ -172,6 +172,48 @@ export function nearestSpot(x, y, rects) {
 export const OUTFITS = ['navy', 'abyss', 'navy', 'ice', 'sakura']
 export const OUTFIT_CYCLE = ['auto', 'navy', 'abyss', 'ice', 'sakura']
 
+/** Normalize a BCP-47 locale tag (e.g. `fr-FR`, `en_US`) to `'fr' | 'en' | null`. */
+export function normalizeLocaleTag(tag) {
+  if (typeof tag !== 'string') return null
+  const lower = tag.trim().toLowerCase()
+  if (lower === 'fr' || lower.startsWith('fr-') || lower.startsWith('fr_')) return 'fr'
+  if (lower === 'en' || lower.startsWith('en-') || lower.startsWith('en_')) return 'en'
+  return null
+}
+
+/**
+ * Detect whether the user should see French (`'fr'`) or English (`'en'`).
+ * Priority: DSH active locale -> `<html lang>` -> `navigator.languages` ->
+ * `navigator.language` -> `'en'`.
+ */
+export function detectLocale(activeLocale = null, win = null) {
+  const fromActive = normalizeLocaleTag(activeLocale)
+  if (fromActive) return fromActive
+
+  const htmlLang = win?.document?.documentElement?.lang
+  const fromHtml = normalizeLocaleTag(htmlLang)
+  if (fromHtml) return fromHtml
+
+  const langs = win?.navigator?.languages
+  if (Array.isArray(langs)) {
+    for (const entry of langs) {
+      const match = normalizeLocaleTag(entry)
+      if (match) return match
+    }
+  }
+
+  const fromNav = normalizeLocaleTag(win?.navigator?.language)
+  if (fromNav) return fromNav
+
+  return 'en'
+}
+
+/** Look up a key directly in the EN/FR dictionary for a detected locale. */
+export function translateFor(locale, key) {
+  const dict = locale === 'fr' ? FR : EN
+  return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (EN[key] ?? key)
+}
+
 /** Interpolate `{name}` placeholders in a localized string template. */
 export function formatMessage(template, params = null) {
   if (typeof template !== 'string' || params === null || params === undefined) return template

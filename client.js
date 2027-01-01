@@ -186,6 +186,48 @@ window.__ModuleLoader__.load({
     const OUTFITS = ['navy', 'abyss', 'navy', 'ice', 'sakura']
     const OUTFIT_CYCLE = ['auto', 'navy', 'abyss', 'ice', 'sakura']
 
+    /** Normalize a BCP-47 locale tag (e.g. `fr-FR`, `en_US`) to `'fr' | 'en' | null`. */
+    function normalizeLocaleTag(tag) {
+      if (typeof tag !== 'string') return null
+      const lower = tag.trim().toLowerCase()
+      if (lower === 'fr' || lower.startsWith('fr-') || lower.startsWith('fr_')) return 'fr'
+      if (lower === 'en' || lower.startsWith('en-') || lower.startsWith('en_')) return 'en'
+      return null
+    }
+
+    /**
+     * Detect whether the user should see French (`'fr'`) or English (`'en'`).
+     * Priority: DSH active locale -> `<html lang>` -> `navigator.languages` ->
+     * `navigator.language` -> `'en'`.
+     */
+    function detectLocale(activeLocale = null, win = null) {
+      const fromActive = normalizeLocaleTag(activeLocale)
+      if (fromActive) return fromActive
+
+      const htmlLang = win?.document?.documentElement?.lang
+      const fromHtml = normalizeLocaleTag(htmlLang)
+      if (fromHtml) return fromHtml
+
+      const langs = win?.navigator?.languages
+      if (Array.isArray(langs)) {
+        for (const entry of langs) {
+          const match = normalizeLocaleTag(entry)
+          if (match) return match
+        }
+      }
+
+      const fromNav = normalizeLocaleTag(win?.navigator?.language)
+      if (fromNav) return fromNav
+
+      return 'en'
+    }
+
+    /** Look up a key directly in the EN/FR dictionary for a detected locale. */
+    function translateFor(locale, key) {
+      const dict = locale === 'fr' ? FR : EN
+      return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : (EN[key] ?? key)
+    }
+
     /** Interpolate `{name}` placeholders in a localized string template. */
     function formatMessage(template, params = null) {
       if (typeof template !== 'string' || params === null || params === undefined) return template
@@ -2556,7 +2598,7 @@ window.__ModuleLoader__.load({
         return React.useSyncExternalStore(NEVER_SOURCE.subscribe, NEVER_SOURCE.getSnapshot)
       }
       function useNeverLocale() {
-        return React.useSyncExternalStore(NEVER_SOURCE.subscribe, () => 'en')
+        return React.useSyncExternalStore(NEVER_SOURCE.subscribe, () => detectLocale(null, win))
       }
 
       const readJsonMap = (key) => {
@@ -2684,13 +2726,13 @@ window.__ModuleLoader__.load({
       }
 
       function Chan(props) {
-        const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+        const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
+        const activeLocale = useLocale()
+        const fallbackLang = detectLocale(activeLocale, win)
+        const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
         const useStatus =
           typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverKey
-        const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
         const sessionId = props.sessionId
-
-        useLocale()
 
         const running = useStatus((map) => statusOf(map, sessionId).running === true) === true
         const waiting = Boolean(
@@ -3257,7 +3299,10 @@ window.__ModuleLoader__.load({
       /** Overlay host: renders the 6 snap guides while dragging and floating Chan when off-dock. */
       function SpotOverlay(props) {
         const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
-        const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
+        const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
+        const activeLocale = useLocale()
+        const fallbackLang = detectLocale(activeLocale, win)
+        const t = typeof props.t === 'function' ? props.t : (key) => translateFor(fallbackLang, key)
         const w = Number(win?.innerWidth) || 1280
         const hgt = Number(win?.innerHeight) || 720
         const rects = getSpotRects(w, hgt, snap.dockRect)
@@ -3359,10 +3404,26 @@ window.__ModuleLoader__.load({
           ctx.effect(() => ctx.locale.register('deepseek-chan', 'en', EN))
           ctx.effect(() => ctx.locale.register('deepseek-chan', 'fr', FR))
           ctx.effect(() => () => audio.dispose())
-          const translate = (key) => t(key)
+          const readActive = () => {
+            try {
+              return ctx.locale.getSnapshot()?.active ?? ''
+            } catch {
+              return ''
+            }
+          }
+          const translate = (key) => {
+            const lang = detectLocale(readActive(), win)
+            const value = t(key)
+            if (typeof value !== 'string' || value.length === 0 || value === key) {
+              return translateFor(lang, key)
+            }
+            // If DSH missed a regional tag (e.g. `fr-FR` fell back to English copy), serve the detected language.
+            if (lang === 'fr' && value === EN[key] && FR[key] !== EN[key]) return FR[key]
+            if (lang === 'en' && value === FR[key] && EN[key] !== FR[key]) return EN[key]
+            return value
+          }
           const subscribe = (callback) => ctx.locale.subscribe(callback)
-          const useLocale = () =>
-            React.useSyncExternalStore(subscribe, () => ctx.locale.getSnapshot().active)
+          const useLocale = () => React.useSyncExternalStore(subscribe, readActive)
 
           ctx.slots.inject('conversation.composer.dock', () =>
             ctx.slots.register(
