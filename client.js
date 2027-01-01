@@ -43,6 +43,8 @@ window.__ModuleLoader__.load({
       'depth.unit': '−{meters} m',
       'depth.surfaced': 'Surfaced: −{meters} m',
       'depth.record': 'New record: −{meters} m',
+      'rice.feed': 'Feed rice bowl to DeepSeek Chan!',
+      'rice.nom': 'Nom nom nom! 🍚',
     }
 
     const FR = {
@@ -65,17 +67,21 @@ window.__ModuleLoader__.load({
       'depth.unit': '−{meters} m',
       'depth.surfaced': 'Remontée : −{meters} m',
       'depth.record': 'Record : −{meters} m',
+      'rice.feed': 'Donner le bol de riz à DeepSeek Chan !',
+      'rice.nom': 'Miam miam miam ! 🍚',
     }
 
     // Keep in sync with the CSS timeline in src/styles.js.
     const WAKE_MS = 620
     const CHEER_MS = 2800
     const PET_MS = 720
+    const EAT_MS = 1800
     const NOTICE_MS = 1800
     const PET_COMBO_WINDOW_MS = 1400
     const PET_BOND_MILESTONE = 50
     const DEPTH_DEEP_THRESHOLD = 45
     const DEPTH_CHIME_DEEP_THRESHOLD = 60
+    const DEPTH_RICE_THRESHOLD = 100
     const DEPTH_STALL_THRESHOLD = 150
     const DEPTH_RECORD_MIN = 20
     const DEPTH_TICK_MS = 2000
@@ -391,7 +397,8 @@ window.__ModuleLoader__.load({
     /* Faces: every expression is drawn, the phase picks which one is visible. */
     .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
     .chan-brows-calm, .chan-brows-wait,
-    .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet {
+    .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+    .chan-mouth-eat {
       opacity:0; transition:opacity .16s linear;
     }
     .chan-root[data-phase="sleep"] .chan-eyes-closed,
@@ -427,6 +434,48 @@ window.__ModuleLoader__.load({
     /* Tickled tier (5+ rapid clicks): > < eyes! */
     .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-happy { opacity:0; }
     .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-cheer { opacity:1; }
+
+    /* Rice bowl gag at 100 m: comedically giant 10x open mouth! */
+    .chan-rice-btn {
+      position:absolute; left:calc(50% + 48px); bottom:16px;
+      padding:2px; border:0; border-radius:10px; background:none; line-height:0;
+      cursor:pointer; pointer-events:auto;
+      animation:chan-rice-bob 1.15s ease-in-out infinite;
+      transition:transform .28s cubic-bezier(.25,.9,.35,1.2), opacity .2s linear;
+    }
+    .chan-rice-btn:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
+    .chan-rice-svg { display:block; overflow:visible; filter:drop-shadow(0 2px 5px rgba(0,0,0,.35)); }
+    .chan-steam { stroke:var(--chan-bubble-stroke); opacity:0.82; animation:chan-steam 1.8s ease-in-out infinite; }
+    .chan-steam-2 { animation-delay:.45s; }
+    .chan-steam-3 { animation-delay:.9s; }
+    .chan-root[data-eat="on"] .chan-rice-btn {
+      animation:none; transform:translate(-67px, -4px); pointer-events:none;
+    }
+    .chan-root[data-eat="on"] .chan-eyes-open,
+    .chan-root[data-eat="on"] .chan-eyes-closed,
+    .chan-root[data-eat="on"] .chan-eyes-happy,
+    .chan-root[data-eat="on"] .chan-brows-calm,
+    .chan-root[data-eat="on"] .chan-brows-wait,
+    .chan-root[data-eat="on"] .chan-mouth-smile,
+    .chan-root[data-eat="on"] .chan-mouth-sleep,
+    .chan-root[data-eat="on"] .chan-mouth-sing,
+    .chan-root[data-eat="on"] .chan-mouth-pet { opacity:0 !important; animation:none !important; }
+    .chan-root[data-eat="on"] .chan-eyes-cheer,
+    .chan-root[data-eat="on"] .chan-mouth-eat { opacity:1 !important; }
+    .chan-root[data-eat="on"] .chan-blush { opacity:1; }
+    .chan-root[data-eat="on"] .chan-arms-rest,
+    .chan-root[data-eat="on"] .chan-hand-up { opacity:0; }
+    .chan-root[data-eat="on"] .chan-arms-cheer { opacity:1; }
+    .chan-root[data-eat="on"] .chan-body { animation:chan-chomp .38s ease-in-out infinite; }
+    .chan-root[data-eat="on"] .chan-tail { animation:chan-tail .38s ease-in-out infinite; }
+    .chan-root[data-eat="on"] .chan-sparkles,
+    .chan-root[data-eat="on"] .chan-hearts { opacity:1; }
+    .chan-root[data-eat="on"] .chan-sparkle { animation:chan-sparkle .9s ease-in-out infinite; }
+    .chan-root[data-eat="on"] .chan-heart { animation:chan-heart .7s ease-out infinite; }
+    .chan-root[data-rice="offered"] .chan-chip { bottom:58px; }
+    @media (max-width: 520px) {
+      .chan-rice-btn { left:calc(50% + 38px); bottom:10px; }
+    }
 
     /* Body motion, prime-ratio durations so loops rarely sync robotically. */
     .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
@@ -625,14 +674,28 @@ window.__ModuleLoader__.load({
       from { opacity:0; transform:translateY(2px); }
       to   { opacity:1; transform:translateY(0); }
     }
+    @keyframes chan-rice-bob {
+      0%, 100% { transform:translateY(0); }
+      50%      { transform:translateY(-3.5px); }
+    }
+    @keyframes chan-steam {
+      0%   { opacity:0; transform:translateY(2px); }
+      35%  { opacity:0.85; }
+      100% { opacity:0; transform:translateY(-4.5px); }
+    }
+    @keyframes chan-chomp {
+      0%, 100% { transform:translateY(0); }
+      50%      { transform:translateY(-3.2px); }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
       .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
       .chan-brows-calm, .chan-brows-wait,
-      .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+      .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
       .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
       .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
+      .chan-rice-btn, .chan-steam,
       .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
       .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
       .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
@@ -1370,6 +1433,33 @@ window.__ModuleLoader__.load({
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
             }),
+            // Comedically huge 10x open anime mouth when fed the 100 m rice bowl!
+            h(
+              'g',
+              { className: 'chan-mouth-eat' },
+              h('ellipse', {
+                cx: 60,
+                cy: 73,
+                rx: 17.5,
+                ry: 16.5,
+                fill: '#9C2F4C',
+                className: 'chan-ink',
+                strokeWidth: 2.1,
+              }),
+              // Upper cute white tooth / shine rim
+              h('path', {
+                d: 'M46 65.2 Q60 60.4 74 65.2 L71.5 69.2 Q60 66.2 48.5 69.2 Z',
+                fill: '#FFFFFF',
+                opacity: 0.96,
+              }),
+              // Giant happy pink tongue
+              h('path', {
+                d: 'M47.8 81.2 Q60 72.8 72.2 81.2 Q67.4 89.2 60 89.2 Q52.6 89.2 47.8 81.2 Z',
+                fill: '#FF8FAB',
+              }),
+              // Inner glossy highlight on cheek edge of mouth
+              h('ellipse', { cx: 60, cy: 73.5, rx: 14, ry: 12.5, fill: 'none', stroke: '#D45774', strokeWidth: 1, opacity: 0.45 }),
+            ),
 
             // Fluffy bangs and cheek-hugging side locks.
             h(
@@ -1654,6 +1744,93 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Cute steaming ceramic rice bowl SVG shown at 100 m depth. */
+    function createRiceBowl(h) {
+      return function riceBowl() {
+        return h(
+          'svg',
+          {
+            className: 'chan-rice-svg',
+            viewBox: '0 0 40 40',
+            width: 34,
+            height: 34,
+            focusable: 'false',
+            'aria-hidden': 'true',
+          },
+          // Tiny steam wisps above the rice mound.
+          h('path', {
+            className: 'chan-steam chan-steam-1',
+            d: 'M14 14 Q12 10 14 7 Q16 4 14 2',
+            fill: 'none',
+            strokeWidth: 1.5,
+            strokeLinecap: 'round',
+          }),
+          h('path', {
+            className: 'chan-steam chan-steam-2',
+            d: 'M20 12 Q18 8 20 5 Q22 2 20 0.5',
+            fill: 'none',
+            strokeWidth: 1.6,
+            strokeLinecap: 'round',
+          }),
+          h('path', {
+            className: 'chan-steam chan-steam-3',
+            d: 'M26 14 Q24 10 26 7 Q28 4 26 2',
+            fill: 'none',
+            strokeWidth: 1.5,
+            strokeLinecap: 'round',
+          }),
+          // Wooden chopsticks resting across the bowl.
+          h('path', {
+            d: 'M23 19 L37 7',
+            fill: 'none',
+            stroke: '#C8925A',
+            strokeWidth: 2.3,
+            strokeLinecap: 'round',
+          }),
+          h('path', {
+            d: 'M25 21 L38 11',
+            fill: 'none',
+            stroke: '#E0AC73',
+            strokeWidth: 2.1,
+            strokeLinecap: 'round',
+          }),
+          // Fluffy white rice mound with tiny grain dots.
+          h('path', {
+            d: 'M7 22 C8 12 32 12 33 22 Z',
+            fill: '#FFFFFF',
+            className: 'chan-ink',
+            strokeWidth: 1.6,
+            strokeLinejoin: 'round',
+          }),
+          h('ellipse', { cx: 14.5, cy: 18.2, rx: 1.6, ry: 0.9, fill: '#DCE6F5' }),
+          h('ellipse', { cx: 20, cy: 16.4, rx: 1.8, ry: 0.9, fill: '#DCE6F5' }),
+          h('ellipse', { cx: 25.5, cy: 18.4, rx: 1.5, ry: 0.85, fill: '#DCE6F5' }),
+          // Ceramic bowl body + outfit-colored ocean stripe + base ring.
+          h('path', {
+            d: 'M5.5 22 L34.5 22 C33.5 31 28 35.5 20 35.5 C12 35.5 6.5 31 5.5 22 Z',
+            fill: '#F7FAFF',
+            className: 'chan-ink',
+            strokeWidth: 1.7,
+            strokeLinejoin: 'round',
+          }),
+          h('path', {
+            d: 'M7.2 26.8 Q20 29.8 32.8 26.8 L32.2 29.8 Q20 32.8 7.8 29.8 Z',
+            className: 'chan-bow0',
+          }),
+          h('rect', {
+            x: 13.8,
+            y: 34.4,
+            width: 12.4,
+            height: 3.1,
+            rx: 1.4,
+            fill: '#DCE6F5',
+            className: 'chan-ink',
+            strokeWidth: 1.4,
+          }),
+        )
+      }
+    }
+
     /* ---- src/audio.js ---- */
 
     const SOUND_KEY = 'deepseek-chan.sound'
@@ -1681,6 +1858,11 @@ window.__ModuleLoader__.load({
       wait: [
         [329.63, 0, 0.18, 0.65],
         [392.0, 0.13, 0.22, 0.6],
+      ],
+      eat: [
+        [293.66, 0, 0.08, 0.48],
+        [392.0, 0.11, 0.08, 0.52],
+        [523.25, 0.22, 0.14, 0.56],
       ],
     }
 
@@ -1944,7 +2126,7 @@ window.__ModuleLoader__.load({
     /* ---- src/components.js ---- */
 
     /** Create React components bound to the host-provided React runtime and window. */
-    function createComponents(React, { CSS, art, audio, win = null }) {
+    function createComponents(React, { CSS, art, riceBowl = null, audio, win = null }) {
       const h = React.createElement
 
       // Fallback hooks used only if the slot ever stops providing a source.
@@ -2108,6 +2290,7 @@ window.__ModuleLoader__.load({
         const [meters, setMeters] = React.useState(0)
         const [recap, setRecap] = React.useState(false)
         const [cheerBig, setCheerBig] = React.useState(false)
+        const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
         const [tide, setTide] = React.useState(() => tideOf())
 
         const wasRunning = React.useRef(null)
@@ -2123,6 +2306,7 @@ window.__ModuleLoader__.load({
 
         const phaseTimer = React.useRef(null)
         const petTimer = React.useRef(null)
+        const eatTimer = React.useRef(null)
         const noticeTimer = React.useRef(null)
         const depthTimer = React.useRef(null)
 
@@ -2173,6 +2357,10 @@ window.__ModuleLoader__.load({
               clearTimeout(noticeTimer.current)
               noticeTimer.current = null
             }
+            if (eatTimer.current !== null) {
+              clearTimeout(eatTimer.current)
+              eatTimer.current = null
+            }
             wasRunning.current = running
             elapsedMsRef.current = 0
             maxDepthRef.current = 0
@@ -2180,6 +2368,7 @@ window.__ModuleLoader__.load({
             setMeters(0)
             setRecap(false)
             setCheerBig(false)
+            setRiceState('none')
             setPetting(false)
             setPetTier(1)
             setNotice(null)
@@ -2205,6 +2394,7 @@ window.__ModuleLoader__.load({
             setMeters(0)
             setRecap(false)
             setCheerBig(false)
+            setRiceState('none')
             setTide(tideOf())
             setPhase(PHASE.WAKE)
             phaseTimer.current = setTimeout(() => {
@@ -2224,6 +2414,11 @@ window.__ModuleLoader__.load({
             const isBig = finishedDepth >= DEPTH_DEEP_THRESHOLD
             setCheerBig(isBig)
             setRecap(finishedDepth > 0)
+            if (eatTimer.current !== null) {
+              clearTimeout(eatTimer.current)
+              eatTimer.current = null
+            }
+            setRiceState('none')
             setTide(tideOf())
             setPhase(PHASE.CHEER)
             if (isRecord) {
@@ -2259,6 +2454,9 @@ window.__ModuleLoader__.load({
             lastTickRef.current = now
             const nextMeters = Math.min(DEPTH_MAX_METERS, Math.floor(elapsedMsRef.current / DEPTH_TICK_MS))
             setMeters(nextMeters)
+            if (nextMeters >= DEPTH_RICE_THRESHOLD) {
+              setRiceState((prev) => (prev === 'none' ? 'offered' : prev))
+            }
             if (nextMeters >= DEPTH_MAX_METERS) clearDepthTimer()
           }, DEPTH_TICK_MS)
           return clearDepthTimer
@@ -2269,6 +2467,7 @@ window.__ModuleLoader__.load({
             clearPhaseTimer()
             clearDepthTimer()
             if (petTimer.current !== null) clearTimeout(petTimer.current)
+            if (eatTimer.current !== null) clearTimeout(eatTimer.current)
             if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
           },
           [],
@@ -2331,6 +2530,24 @@ window.__ModuleLoader__.load({
           showNotice(nextOff ? 'sound.off' : 'sound.on')
         }
 
+        const feedRice = (event) => {
+          if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+          if (riceState !== 'offered') return
+          setRiceState('eating')
+          showNotice('rice.nom')
+          if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+            if (typeof audio.chimeAsync === 'function') audio.chimeAsync('eat')
+            else audio.chime('eat')
+          } else {
+            audio.unlockAudio()
+          }
+          if (eatTimer.current !== null) clearTimeout(eatTimer.current)
+          eatTimer.current = setTimeout(() => {
+            eatTimer.current = null
+            setRiceState('fed')
+          }, EAT_MS)
+        }
+
         const onKeyDown = (event) => {
           if (event && (event.key === 'm' || event.key === 'M') && !event.ctrlKey && !event.metaKey && !event.altKey) {
             toggleSound(event)
@@ -2354,6 +2571,21 @@ window.__ModuleLoader__.load({
             : ''
         const tooltip = [t('pet'), soundHint, t('outfit.hint'), unreadHint].filter(Boolean).join(' · ')
 
+        const riceNode =
+          riceBowl !== null && (riceState === 'offered' || riceState === 'eating')
+            ? h(
+                'button',
+                {
+                  className: 'chan-rice-btn',
+                  type: 'button',
+                  onClick: feedRice,
+                  'aria-label': t('rice.feed'),
+                  title: t('rice.feed'),
+                },
+                riceBowl(),
+              )
+            : null
+
         return h(
           'div',
           {
@@ -2371,6 +2603,8 @@ window.__ModuleLoader__.load({
             'data-stall': stall ? 'on' : 'off',
             'data-recap': recap ? 'on' : 'off',
             'data-cheer': cheerBig ? 'big' : 'normal',
+            'data-rice': riceState,
+            'data-eat': riceState === 'eating' ? 'on' : 'off',
             'data-plugin': 'deepseek-chan',
           },
           h('style', null, CSS),
@@ -2388,6 +2622,7 @@ window.__ModuleLoader__.load({
             artNode,
             h('span', { className: 'chan-sound-dot', 'aria-hidden': 'true' }),
           ),
+          riceNode,
           h(DepthGauge, {
             meters,
             formatDepth: (m) => formatMessage(t('depth.unit'), { meters: m }),
@@ -2405,8 +2640,9 @@ window.__ModuleLoader__.load({
     function createPlugin(React, win) {
       const h = React.createElement
       const art = createArt(h)
+      const riceBowl = createRiceBowl(h)
       const audio = createChimeController(win)
-      const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio, win })
+      const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, riceBowl, audio, win })
 
       return {
         inject: ['slots', 'locale'],

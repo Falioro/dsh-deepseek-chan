@@ -5,6 +5,7 @@ All notable changes to `@local/deepseek-chan` are documented in this file.
 ## [1.1.0] - 2027-01-01
 
 ### Added
+- **100 m rice bowl gag**: steaming clickable rice bowl appears at `−100 m`; feeding her triggers a comedically giant 10× open mouth, `> <` munch eyes, chomp bounce, hearts/sparkles, `"Nom nom nom! 🍚"` / `"Miam miam miam ! 🍚"` chip, and a playful WebAudio `eat` cue.
 - Chibi V3 inline-SVG redesign with full outfit palette theming (`navy`, `abyss`, `ice`, `sakura`), tinted outlines (`--chan-ink`), refreshed `icon.svg`, and scoped SVG gradient IDs (`useId` + monotonic counter).
 - Pelagic depth zones (`sunlit` / `twilight` / `midnight` / `abyss`), circadian tide lighting (`dawn` / `day` / `dusk` / `night`), and gentle long-dive stall cue (`>= 150 m`).
 - Organic pure-CSS eye blink during `work`/`wait`, prime-ratio animation loops, and wake whale-spout droplets.

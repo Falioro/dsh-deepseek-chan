@@ -3,7 +3,9 @@ import {
   DEPTH_DEEP_THRESHOLD,
   DEPTH_MAX_METERS,
   DEPTH_RECORD_MIN,
+  DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
+  EAT_MS,
   EN,
   NOTICE_MS,
   OUTFIT_STORAGE_KEY,
@@ -30,7 +32,7 @@ import {
 } from './constants.js'
 
 /** Create React components bound to the host-provided React runtime and window. */
-export function createComponents(React, { CSS, art, audio, win = null }) {
+export function createComponents(React, { CSS, art, riceBowl = null, audio, win = null }) {
   const h = React.createElement
 
   // Fallback hooks used only if the slot ever stops providing a source.
@@ -194,6 +196,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
     const [meters, setMeters] = React.useState(0)
     const [recap, setRecap] = React.useState(false)
     const [cheerBig, setCheerBig] = React.useState(false)
+    const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
     const [tide, setTide] = React.useState(() => tideOf())
 
     const wasRunning = React.useRef(null)
@@ -209,6 +212,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
 
     const phaseTimer = React.useRef(null)
     const petTimer = React.useRef(null)
+    const eatTimer = React.useRef(null)
     const noticeTimer = React.useRef(null)
     const depthTimer = React.useRef(null)
 
@@ -259,6 +263,10 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
           clearTimeout(noticeTimer.current)
           noticeTimer.current = null
         }
+        if (eatTimer.current !== null) {
+          clearTimeout(eatTimer.current)
+          eatTimer.current = null
+        }
         wasRunning.current = running
         elapsedMsRef.current = 0
         maxDepthRef.current = 0
@@ -266,6 +274,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         setMeters(0)
         setRecap(false)
         setCheerBig(false)
+        setRiceState('none')
         setPetting(false)
         setPetTier(1)
         setNotice(null)
@@ -291,6 +300,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         setMeters(0)
         setRecap(false)
         setCheerBig(false)
+        setRiceState('none')
         setTide(tideOf())
         setPhase(PHASE.WAKE)
         phaseTimer.current = setTimeout(() => {
@@ -310,6 +320,11 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         const isBig = finishedDepth >= DEPTH_DEEP_THRESHOLD
         setCheerBig(isBig)
         setRecap(finishedDepth > 0)
+        if (eatTimer.current !== null) {
+          clearTimeout(eatTimer.current)
+          eatTimer.current = null
+        }
+        setRiceState('none')
         setTide(tideOf())
         setPhase(PHASE.CHEER)
         if (isRecord) {
@@ -345,6 +360,9 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         lastTickRef.current = now
         const nextMeters = Math.min(DEPTH_MAX_METERS, Math.floor(elapsedMsRef.current / DEPTH_TICK_MS))
         setMeters(nextMeters)
+        if (nextMeters >= DEPTH_RICE_THRESHOLD) {
+          setRiceState((prev) => (prev === 'none' ? 'offered' : prev))
+        }
         if (nextMeters >= DEPTH_MAX_METERS) clearDepthTimer()
       }, DEPTH_TICK_MS)
       return clearDepthTimer
@@ -355,6 +373,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         clearPhaseTimer()
         clearDepthTimer()
         if (petTimer.current !== null) clearTimeout(petTimer.current)
+        if (eatTimer.current !== null) clearTimeout(eatTimer.current)
         if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
       },
       [],
@@ -417,6 +436,24 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
       showNotice(nextOff ? 'sound.off' : 'sound.on')
     }
 
+    const feedRice = (event) => {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+      if (riceState !== 'offered') return
+      setRiceState('eating')
+      showNotice('rice.nom')
+      if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+        if (typeof audio.chimeAsync === 'function') audio.chimeAsync('eat')
+        else audio.chime('eat')
+      } else {
+        audio.unlockAudio()
+      }
+      if (eatTimer.current !== null) clearTimeout(eatTimer.current)
+      eatTimer.current = setTimeout(() => {
+        eatTimer.current = null
+        setRiceState('fed')
+      }, EAT_MS)
+    }
+
     const onKeyDown = (event) => {
       if (event && (event.key === 'm' || event.key === 'M') && !event.ctrlKey && !event.metaKey && !event.altKey) {
         toggleSound(event)
@@ -440,6 +477,21 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         : ''
     const tooltip = [t('pet'), soundHint, t('outfit.hint'), unreadHint].filter(Boolean).join(' · ')
 
+    const riceNode =
+      riceBowl !== null && (riceState === 'offered' || riceState === 'eating')
+        ? h(
+            'button',
+            {
+              className: 'chan-rice-btn',
+              type: 'button',
+              onClick: feedRice,
+              'aria-label': t('rice.feed'),
+              title: t('rice.feed'),
+            },
+            riceBowl(),
+          )
+        : null
+
     return h(
       'div',
       {
@@ -457,6 +509,8 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         'data-stall': stall ? 'on' : 'off',
         'data-recap': recap ? 'on' : 'off',
         'data-cheer': cheerBig ? 'big' : 'normal',
+        'data-rice': riceState,
+        'data-eat': riceState === 'eating' ? 'on' : 'off',
         'data-plugin': 'deepseek-chan',
       },
       h('style', null, CSS),
@@ -474,6 +528,7 @@ export function createComponents(React, { CSS, art, audio, win = null }) {
         artNode,
         h('span', { className: 'chan-sound-dot', 'aria-hidden': 'true' }),
       ),
+      riceNode,
       h(DepthGauge, {
         meters,
         formatDepth: (m) => formatMessage(t('depth.unit'), { meters: m }),

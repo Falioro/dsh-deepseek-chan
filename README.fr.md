@@ -48,6 +48,11 @@ frame.
   joues roses et la queue ; à partir de 5 clics rapides, elle réagit en mode
   chatouillée (`> <` + petite réplique). À 50 caresses cumulées, une petite
   étoile dorée apparaît sur son nœud.
+- **Bol de riz à −100 m** : dès qu'un tour atteint **`−100 m`**, un bol de riz
+  fumant apparaît à côté d'elle. Clique dessus pour la nourrir : elle ouvre une
+  bouche comiquement **10× plus grande**, les yeux `> <`, des cœurs, une
+  pastille `« Miam miam miam ! 🍚 »` et un petit son de dégustation (si le son
+  est activé).
 - **Indicateur de tours non lus** : lorsqu'une autre session a
   `completionUnread: true`, un discret point lumineux pulse sur la gemme de son
   col et l'infobulle affiche le compteur.

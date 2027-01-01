@@ -719,6 +719,33 @@ export function createArt(h) {
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }),
+        // Comedically huge 10x open anime mouth when fed the 100 m rice bowl!
+        h(
+          'g',
+          { className: 'chan-mouth-eat' },
+          h('ellipse', {
+            cx: 60,
+            cy: 73,
+            rx: 17.5,
+            ry: 16.5,
+            fill: '#9C2F4C',
+            className: 'chan-ink',
+            strokeWidth: 2.1,
+          }),
+          // Upper cute white tooth / shine rim
+          h('path', {
+            d: 'M46 65.2 Q60 60.4 74 65.2 L71.5 69.2 Q60 66.2 48.5 69.2 Z',
+            fill: '#FFFFFF',
+            opacity: 0.96,
+          }),
+          // Giant happy pink tongue
+          h('path', {
+            d: 'M47.8 81.2 Q60 72.8 72.2 81.2 Q67.4 89.2 60 89.2 Q52.6 89.2 47.8 81.2 Z',
+            fill: '#FF8FAB',
+          }),
+          // Inner glossy highlight on cheek edge of mouth
+          h('ellipse', { cx: 60, cy: 73.5, rx: 14, ry: 12.5, fill: 'none', stroke: '#D45774', strokeWidth: 1, opacity: 0.45 }),
+        ),
 
         // Fluffy bangs and cheek-hugging side locks.
         h(
@@ -1000,5 +1027,92 @@ export function createArt(h) {
 
   return function art(idPrefix = 'chan') {
     return build(idPrefix)
+  }
+}
+
+/** Cute steaming ceramic rice bowl SVG shown at 100 m depth. */
+export function createRiceBowl(h) {
+  return function riceBowl() {
+    return h(
+      'svg',
+      {
+        className: 'chan-rice-svg',
+        viewBox: '0 0 40 40',
+        width: 34,
+        height: 34,
+        focusable: 'false',
+        'aria-hidden': 'true',
+      },
+      // Tiny steam wisps above the rice mound.
+      h('path', {
+        className: 'chan-steam chan-steam-1',
+        d: 'M14 14 Q12 10 14 7 Q16 4 14 2',
+        fill: 'none',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+      }),
+      h('path', {
+        className: 'chan-steam chan-steam-2',
+        d: 'M20 12 Q18 8 20 5 Q22 2 20 0.5',
+        fill: 'none',
+        strokeWidth: 1.6,
+        strokeLinecap: 'round',
+      }),
+      h('path', {
+        className: 'chan-steam chan-steam-3',
+        d: 'M26 14 Q24 10 26 7 Q28 4 26 2',
+        fill: 'none',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+      }),
+      // Wooden chopsticks resting across the bowl.
+      h('path', {
+        d: 'M23 19 L37 7',
+        fill: 'none',
+        stroke: '#C8925A',
+        strokeWidth: 2.3,
+        strokeLinecap: 'round',
+      }),
+      h('path', {
+        d: 'M25 21 L38 11',
+        fill: 'none',
+        stroke: '#E0AC73',
+        strokeWidth: 2.1,
+        strokeLinecap: 'round',
+      }),
+      // Fluffy white rice mound with tiny grain dots.
+      h('path', {
+        d: 'M7 22 C8 12 32 12 33 22 Z',
+        fill: '#FFFFFF',
+        className: 'chan-ink',
+        strokeWidth: 1.6,
+        strokeLinejoin: 'round',
+      }),
+      h('ellipse', { cx: 14.5, cy: 18.2, rx: 1.6, ry: 0.9, fill: '#DCE6F5' }),
+      h('ellipse', { cx: 20, cy: 16.4, rx: 1.8, ry: 0.9, fill: '#DCE6F5' }),
+      h('ellipse', { cx: 25.5, cy: 18.4, rx: 1.5, ry: 0.85, fill: '#DCE6F5' }),
+      // Ceramic bowl body + outfit-colored ocean stripe + base ring.
+      h('path', {
+        d: 'M5.5 22 L34.5 22 C33.5 31 28 35.5 20 35.5 C12 35.5 6.5 31 5.5 22 Z',
+        fill: '#F7FAFF',
+        className: 'chan-ink',
+        strokeWidth: 1.7,
+        strokeLinejoin: 'round',
+      }),
+      h('path', {
+        d: 'M7.2 26.8 Q20 29.8 32.8 26.8 L32.2 29.8 Q20 32.8 7.8 29.8 Z',
+        className: 'chan-bow0',
+      }),
+      h('rect', {
+        x: 13.8,
+        y: 34.4,
+        width: 12.4,
+        height: 3.1,
+        rx: 1.4,
+        fill: '#DCE6F5',
+        className: 'chan-ink',
+        strokeWidth: 1.4,
+      }),
+    )
   }
 }

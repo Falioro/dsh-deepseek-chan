@@ -16,7 +16,9 @@ import {
 import { createComponents } from '../src/components.js'
 import {
   CHEER_MS,
+  DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
+  EAT_MS,
   EMPTY_STATUS,
   EN,
   FR,
@@ -40,7 +42,7 @@ import {
   tideOf,
 } from '../src/constants.js'
 import { CSS } from '../src/styles.js'
-import { createArt, heart, star } from '../src/svg.js'
+import { createArt, createRiceBowl, heart, star } from '../src/svg.js'
 import { apply as hostApply } from '../index.js'
 import { buildClientSource } from '../scripts/build-client.mjs'
 
@@ -447,13 +449,15 @@ test('audio: async resume(), cooldown not burned on fail, cross-tab lease, cues 
   assert.equal(started[0].freq, 784)
   assert.equal(started[1].freq, 1046.5)
 
-  // Deep triad and wait sonar cues.
+  // Deep triad, wait sonar, pet, and rice-bowl eat cues.
   assert.equal(ctrl.playCue('deep'), true)
   assert.equal(started.length, 5)
   assert.equal(ctrl.playCue('wait'), true)
   assert.equal(started.length, 7)
   assert.equal(ctrl.playCue('pet'), true)
   assert.equal(started.length, 8)
+  assert.equal(ctrl.playCue('eat'), true)
+  assert.equal(started.length, 11)
 
   // Cross-tab lease blocks chime within cooldown even on a fresh controller.
   assert.equal(ctrl.ringChime('done'), true)
@@ -520,6 +524,7 @@ test('lifecycle: cheer does not deadlock when waiting flips; sessionId switch re
     const comps = createComponents(harness.React, {
       CSS,
       art: createArt(harness.React.createElement),
+      riceBowl: createRiceBowl(harness.React.createElement),
       audio,
       win,
     })
@@ -578,6 +583,28 @@ test('lifecycle: cheer does not deadlock when waiting flips; sessionId switch re
     assert.equal(chip.props.role, 'status')
     assert.equal(chip.props['aria-live'], 'polite')
 
+    // 100 m rice bowl gag: offered at 100 m, clicking triggers giant-mouth eating state, settles fed
+    statusMap = new Map([['b', { running: true, pendingInteraction: false }]])
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    timers.advance(WAKE_MS + DEPTH_TICK_MS * (DEPTH_RICE_THRESHOLD - 1))
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'none')
+    timers.advance(DEPTH_TICK_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'offered')
+    const riceBtn = tree.children.find((c) => c?.props?.className === 'chan-rice-btn')
+    assert.ok(riceBtn, 'expected clickable rice bowl button at 100 m')
+    riceBtn.props.onClick({ stopPropagation() {} })
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'eating')
+    assert.equal(tree.props['data-eat'], 'on')
+    const eatChip = tree.children.find((c) => c?.props?.className === 'chan-chip')
+    assert.equal(eatChip.children[0], EN['rice.nom'])
+    timers.advance(EAT_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'fed')
+    assert.equal(tree.props['data-eat'], 'off')
+
     harness.unmount()
     assert.deepEqual(timers.counts(), { timeouts: 0, intervals: 0 })
   } finally {
@@ -624,6 +651,8 @@ test('styles: .chan-root scoped, palettes, zones, tides, and reduced-motion pari
     '.chan-root[data-unread="on"]',
     '.chan-root[data-bond="gold"]',
     '.chan-root[data-sound="on"]',
+    '.chan-root[data-eat="on"]',
+    '.chan-mouth-eat',
     'right:calc(50% + 55px)',
     'margin-left:0',
   ]) {

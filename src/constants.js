@@ -29,6 +29,8 @@ export const EN = {
   'depth.unit': '−{meters} m',
   'depth.surfaced': 'Surfaced: −{meters} m',
   'depth.record': 'New record: −{meters} m',
+  'rice.feed': 'Feed rice bowl to DeepSeek Chan!',
+  'rice.nom': 'Nom nom nom! 🍚',
 }
 
 export const FR = {
@@ -51,17 +53,21 @@ export const FR = {
   'depth.unit': '−{meters} m',
   'depth.surfaced': 'Remontée : −{meters} m',
   'depth.record': 'Record : −{meters} m',
+  'rice.feed': 'Donner le bol de riz à DeepSeek Chan !',
+  'rice.nom': 'Miam miam miam ! 🍚',
 }
 
 // Keep in sync with the CSS timeline in src/styles.js.
 export const WAKE_MS = 620
 export const CHEER_MS = 2800
 export const PET_MS = 720
+export const EAT_MS = 1800
 export const NOTICE_MS = 1800
 export const PET_COMBO_WINDOW_MS = 1400
 export const PET_BOND_MILESTONE = 50
 export const DEPTH_DEEP_THRESHOLD = 45
 export const DEPTH_CHIME_DEEP_THRESHOLD = 60
+export const DEPTH_RICE_THRESHOLD = 100
 export const DEPTH_STALL_THRESHOLD = 150
 export const DEPTH_RECORD_MIN = 20
 export const DEPTH_TICK_MS = 2000

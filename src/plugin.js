@@ -2,14 +2,15 @@ import { createChimeController } from './audio.js'
 import { createComponents } from './components.js'
 import { EN, FR } from './constants.js'
 import { CSS } from './styles.js'
-import { createArt } from './svg.js'
+import { createArt, createRiceBowl } from './svg.js'
 
 /** Create the DSH browser bundle plugin descriptor. */
 export function createPlugin(React, win) {
   const h = React.createElement
   const art = createArt(h)
+  const riceBowl = createRiceBowl(h)
   const audio = createChimeController(win)
-  const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio, win })
+  const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, riceBowl, audio, win })
 
   return {
     inject: ['slots', 'locale'],

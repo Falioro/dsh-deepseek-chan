@@ -171,7 +171,8 @@ export const CSS = `
 /* Faces: every expression is drawn, the phase picks which one is visible. */
 .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
 .chan-brows-calm, .chan-brows-wait,
-.chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet {
+.chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+.chan-mouth-eat {
   opacity:0; transition:opacity .16s linear;
 }
 .chan-root[data-phase="sleep"] .chan-eyes-closed,
@@ -207,6 +208,48 @@ export const CSS = `
 /* Tickled tier (5+ rapid clicks): > < eyes! */
 .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-happy { opacity:0; }
 .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-cheer { opacity:1; }
+
+/* Rice bowl gag at 100 m: comedically giant 10x open mouth! */
+.chan-rice-btn {
+  position:absolute; left:calc(50% + 48px); bottom:16px;
+  padding:2px; border:0; border-radius:10px; background:none; line-height:0;
+  cursor:pointer; pointer-events:auto;
+  animation:chan-rice-bob 1.15s ease-in-out infinite;
+  transition:transform .28s cubic-bezier(.25,.9,.35,1.2), opacity .2s linear;
+}
+.chan-rice-btn:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
+.chan-rice-svg { display:block; overflow:visible; filter:drop-shadow(0 2px 5px rgba(0,0,0,.35)); }
+.chan-steam { stroke:var(--chan-bubble-stroke); opacity:0.82; animation:chan-steam 1.8s ease-in-out infinite; }
+.chan-steam-2 { animation-delay:.45s; }
+.chan-steam-3 { animation-delay:.9s; }
+.chan-root[data-eat="on"] .chan-rice-btn {
+  animation:none; transform:translate(-67px, -4px); pointer-events:none;
+}
+.chan-root[data-eat="on"] .chan-eyes-open,
+.chan-root[data-eat="on"] .chan-eyes-closed,
+.chan-root[data-eat="on"] .chan-eyes-happy,
+.chan-root[data-eat="on"] .chan-brows-calm,
+.chan-root[data-eat="on"] .chan-brows-wait,
+.chan-root[data-eat="on"] .chan-mouth-smile,
+.chan-root[data-eat="on"] .chan-mouth-sleep,
+.chan-root[data-eat="on"] .chan-mouth-sing,
+.chan-root[data-eat="on"] .chan-mouth-pet { opacity:0 !important; animation:none !important; }
+.chan-root[data-eat="on"] .chan-eyes-cheer,
+.chan-root[data-eat="on"] .chan-mouth-eat { opacity:1 !important; }
+.chan-root[data-eat="on"] .chan-blush { opacity:1; }
+.chan-root[data-eat="on"] .chan-arms-rest,
+.chan-root[data-eat="on"] .chan-hand-up { opacity:0; }
+.chan-root[data-eat="on"] .chan-arms-cheer { opacity:1; }
+.chan-root[data-eat="on"] .chan-body { animation:chan-chomp .38s ease-in-out infinite; }
+.chan-root[data-eat="on"] .chan-tail { animation:chan-tail .38s ease-in-out infinite; }
+.chan-root[data-eat="on"] .chan-sparkles,
+.chan-root[data-eat="on"] .chan-hearts { opacity:1; }
+.chan-root[data-eat="on"] .chan-sparkle { animation:chan-sparkle .9s ease-in-out infinite; }
+.chan-root[data-eat="on"] .chan-heart { animation:chan-heart .7s ease-out infinite; }
+.chan-root[data-rice="offered"] .chan-chip { bottom:58px; }
+@media (max-width: 520px) {
+  .chan-rice-btn { left:calc(50% + 38px); bottom:10px; }
+}
 
 /* Body motion, prime-ratio durations so loops rarely sync robotically. */
 .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
@@ -405,14 +448,28 @@ export const CSS = `
   from { opacity:0; transform:translateY(2px); }
   to   { opacity:1; transform:translateY(0); }
 }
+@keyframes chan-rice-bob {
+  0%, 100% { transform:translateY(0); }
+  50%      { transform:translateY(-3.5px); }
+}
+@keyframes chan-steam {
+  0%   { opacity:0; transform:translateY(2px); }
+  35%  { opacity:0.85; }
+  100% { opacity:0; transform:translateY(-4.5px); }
+}
+@keyframes chan-chomp {
+  0%, 100% { transform:translateY(0); }
+  50%      { transform:translateY(-3.2px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
   .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
   .chan-brows-calm, .chan-brows-wait,
-  .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+  .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
   .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
   .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
+  .chan-rice-btn, .chan-steam,
   .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
   .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
   .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
