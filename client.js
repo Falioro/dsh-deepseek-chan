@@ -12,7 +12,7 @@ window.__ModuleLoader__.load({
 
     /* ---- src/constants.js ---- */
 
-    const EMPTY_STATUS = { running: false, pendingInteraction: false }
+    const EMPTY_STATUS = { running: false, pendingInteraction: false, completionUnread: false }
 
     const PHASE = {
       SLEEP: 'sleep',
@@ -22,44 +22,80 @@ window.__ModuleLoader__.load({
       CHEER: 'cheer',
     }
 
-    /** Copy for the click reaction; keys are stable so a locale switch re-translates. */
+    /** Copy for UI labels, tooltips, and status chips; keys stay stable across locale switches. */
     const EN = {
       label: 'DeepSeek Chan',
       pet: 'Pet DeepSeek Chan',
+      'pet.tickle': 'Eek! I’m diving!',
       'sound.on': 'Sound on',
       'sound.off': 'Sound off',
+      'sound.hint.on': 'Sound on (right-click or M to mute)',
+      'sound.hint.off': 'Sound off (right-click or M to enable)',
+      'outfit.hint': 'Shift+click: switch outfit',
+      'outfit.label': 'Outfit: {outfit}',
+      'outfit.auto': 'Auto',
+      'outfit.navy': 'Navy',
+      'outfit.abyss': 'Abyss',
+      'outfit.ice': 'Ice',
+      'outfit.sakura': 'Sakura',
+      'unread.one': '1 unread turn',
+      'unread.many': '{count} unread turns',
+      'depth.unit': '−{meters} m',
+      'depth.surfaced': 'Surfaced: −{meters} m',
+      'depth.record': 'New record: −{meters} m',
     }
 
     const FR = {
       label: 'DeepSeek Chan',
       pet: 'Caresser DeepSeek Chan',
+      'pet.tickle': 'Aïe ! Je plonge !',
       'sound.on': 'Son activé',
       'sound.off': 'Son coupé',
+      'sound.hint.on': 'Son activé (clic droit ou M pour couper)',
+      'sound.hint.off': 'Son coupé (clic droit ou M pour activer)',
+      'outfit.hint': 'Maj+clic : changer de tenue',
+      'outfit.label': 'Tenue : {outfit}',
+      'outfit.auto': 'Auto',
+      'outfit.navy': 'Navy',
+      'outfit.abyss': 'Abyss',
+      'outfit.ice': 'Ice',
+      'outfit.sakura': 'Sakura',
+      'unread.one': '1 tour non lu',
+      'unread.many': '{count} tours non lus',
+      'depth.unit': '−{meters} m',
+      'depth.surfaced': 'Remontée : −{meters} m',
+      'depth.record': 'Record : −{meters} m',
     }
 
-    // Keep in sync with the CSS timeline below.
+    // Keep in sync with the CSS timeline in src/styles.js.
     const WAKE_MS = 620
-    const CHEER_MS = 2900
+    const CHEER_MS = 2800
     const PET_MS = 720
     const NOTICE_MS = 1800
-
-    const HEADBAND_SCALLOPS = [
-      [35.6, 37.6],
-      [40.1, 29.3],
-      [47.0, 23.2],
-      [55.5, 19.9],
-      [64.5, 19.9],
-      [73.0, 23.2],
-      [79.9, 29.3],
-      [84.4, 37.6],
-    ]
-
-    const HEM_SCALLOPS = [34, 41.4, 48.8, 56.2, 63.6, 71, 78.4, 85.8]
-    const APRON_SCALLOPS = [49, 54.5, 60, 65.5, 71]
+    const PET_COMBO_WINDOW_MS = 1400
+    const PET_BOND_MILESTONE = 50
+    const DEPTH_DEEP_THRESHOLD = 45
+    const DEPTH_CHIME_DEEP_THRESHOLD = 60
+    const DEPTH_STALL_THRESHOLD = 150
+    const DEPTH_RECORD_MIN = 20
+    const DEPTH_TICK_MS = 2000
+    const DEPTH_MAX_METERS = 999
+    const OUTFIT_STORAGE_KEY = 'deepseek-chan.outfit'
+    const OUTFIT_STORAGE_LIMIT = 50
+    const PET_STORAGE_KEY = 'deepseek-chan.pets'
 
     // Navy is listed twice on purpose: variety is nice, but the character should
     // mostly stay DeepSeek blue rather than turn green.
     const OUTFITS = ['navy', 'abyss', 'navy', 'ice', 'sakura']
+    const OUTFIT_CYCLE = ['auto', 'navy', 'abyss', 'ice', 'sakura']
+
+    /** Interpolate `{name}` placeholders in a localized string template. */
+    function formatMessage(template, params = null) {
+      if (typeof template !== 'string' || params === null || params === undefined) return template
+      return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) =>
+        Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : `{${key}}`,
+      )
+    }
 
     /** Turn a status snapshot into one session's record, with no surprises on absent data. */
     const statusOf = (map, sessionId) => {
@@ -68,7 +104,7 @@ window.__ModuleLoader__.load({
       return status === null || status === undefined ? EMPTY_STATUS : status
     }
 
-    /** Same session, same outfit; a different one per session, so tabs differ. */
+    /** Same session, same outfit; usually distinct across tabs while favoring navy (40%). */
     function outfitOf(sessionId) {
       const text = String(sessionId === undefined || sessionId === null ? '' : sessionId)
       let hash = 0
@@ -78,7 +114,40 @@ window.__ModuleLoader__.load({
       return OUTFITS[hash % OUTFITS.length]
     }
 
-    /** How many sessions are busy right now; a decrease means a turn just ended. */
+    /** Cycle manual outfit override: auto -> navy -> abyss -> ice -> sakura -> auto. */
+    function nextOutfitOverride(current) {
+      const index = OUTFIT_CYCLE.indexOf(current)
+      return OUTFIT_CYCLE[(index + 1) % OUTFIT_CYCLE.length]
+    }
+
+    /** Resolve an active outfit from an optional manual override and session ID. */
+    function resolveOutfit(sessionId, override) {
+      return typeof override === 'string' && OUTFITS.includes(override) ? override : outfitOf(sessionId)
+    }
+
+    /** Pelagic depth zone for subtle bioluminescent lighting escalation. */
+    function depthZoneOf(meters) {
+      const m = Number.isFinite(meters) && meters > 0 ? meters : 0
+      if (m >= 180) return 'abyss'
+      if (m >= 90) return 'midnight'
+      if (m >= 30) return 'twilight'
+      return 'sunlit'
+    }
+
+    /** Soft cue when a single turn runs unusually long without awaiting user input. */
+    const isStallDepth = (meters, waiting) =>
+      Number.isFinite(meters) && meters >= DEPTH_STALL_THRESHOLD && waiting !== true
+
+    /** Local time-of-day lighting band computed without background timers. */
+    function tideOf(date = new Date()) {
+      const hour = typeof date?.getHours === 'function' ? date.getHours() : 12
+      if (hour >= 5 && hour <= 8) return 'dawn'
+      if (hour >= 9 && hour <= 17) return 'day'
+      if (hour >= 18 && hour <= 20) return 'dusk'
+      return 'night'
+    }
+
+    /** How many sessions are busy right now; kept for compatibility with external callers. */
     const selectRunningCount = (map) => {
       if (map === null || map === undefined || typeof map.values !== 'function') return 0
       let count = 0
@@ -88,8 +157,64 @@ window.__ModuleLoader__.load({
       return count
     }
 
+    /** Primitive sorted key of running session IDs (safe for useSyncExternalStore). */
+    const selectRunningIdsKey = (map) => {
+      if (map === null || map === undefined || typeof map.entries !== 'function') return ''
+      const ids = []
+      for (const [id, status] of map.entries()) {
+        if (status !== null && status !== undefined && status.running === true) ids.push(String(id))
+      }
+      ids.sort()
+      return ids.join('\u0000')
+    }
+
+    /** Primitive sorted key of sessions awaiting interaction (safe for useSyncExternalStore). */
+    const selectWaitingIdsKey = (map) => {
+      if (map === null || map === undefined || typeof map.entries !== 'function') return ''
+      const ids = []
+      for (const [id, status] of map.entries()) {
+        if (status !== null && status !== undefined && Boolean(status.pendingInteraction)) {
+          ids.push(String(id))
+        }
+      }
+      ids.sort()
+      return ids.join('\u0000')
+    }
+
+    /** IDs present in `prevKey` that are no longer present in `nextKey`. */
+    function diffEndedIds(prevKey, nextKey) {
+      if (!prevKey) return []
+      const prev = prevKey.split('\u0000')
+      if (!nextKey) return prev
+      const nextSet = new Set(nextKey.split('\u0000'))
+      return prev.filter((id) => !nextSet.has(id))
+    }
+
+    /** IDs newly added in `nextKey` compared to `prevKey`. */
+    function diffStartedIds(prevKey, nextKey) {
+      if (!nextKey) return []
+      const next = nextKey.split('\u0000')
+      if (!prevKey) return next
+      const prevSet = new Set(prevKey.split('\u0000'))
+      return next.filter((id) => !prevSet.has(id))
+    }
+
+    /** Count background sessions with `completionUnread === true`. */
+    const selectOtherUnreadCount = (map, currentSessionId) => {
+      if (map === null || map === undefined || typeof map.entries !== 'function') return 0
+      let count = 0
+      for (const [id, status] of map.entries()) {
+        if (id === currentSessionId) continue
+        if (status !== null && status !== undefined && status.completionUnread === true) count += 1
+      }
+      return count
+    }
+
     /** Fill percentage for the depth gauge bar (90 m base, minimum visible sliver). */
-    const depthFillPercent = (meters) => Math.max(7, Math.min(100, Math.round((meters / 90) * 100)))
+    const depthFillPercent = (meters) => {
+      const safe = Number.isFinite(meters) && meters > 0 ? meters : 0
+      return Math.max(7, Math.min(100, Math.round((safe / 90) * 100)))
+    }
 
     /* ---- src/styles.js ---- */
 
@@ -97,11 +222,19 @@ window.__ModuleLoader__.load({
     .chan-root { position:relative; display:flex; justify-content:center; align-items:flex-end; margin-left:0; padding:2px 0 4px; line-height:0; pointer-events:none; transition:margin-left .28s ease; }
     /* Room for the gauge only while it is shown, so the resting row keeps no hole. */
     .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
-    .chan-hit { display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
-    .chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+    .chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
+    .chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
     .chan-art { display:block; overflow:visible; }
 
-    /* Palettes: one fully cohesive outfit per session, so two tabs are told apart at a glance. */
+    /* Subtle sound-armed indicator dot (hidden when muted so resting silhouette stays pure). */
+    .chan-sound-dot {
+      position:absolute; right:3px; bottom:3px; width:6px; height:6px; border-radius:50%;
+      background:var(--chan-bow1); border:1px solid var(--chan-ink);
+      opacity:0; transition:opacity .2s linear; pointer-events:none;
+    }
+    .chan-root[data-sound="on"] .chan-sound-dot { opacity:0.92; }
+
+    /* Palettes: one fully cohesive outfit per session (navy 40%, others 20%). */
     .chan-root {
       --chan-ink:#1C2544;
       --chan-h0:#284685; --chan-h1:#3E6EBE; --chan-h2:#57A2E6; --chan-h3:#8DD8FB;
@@ -111,11 +244,11 @@ window.__ModuleLoader__.load({
       --chan-dress0:#1D284B; --chan-dress1:#2F4174; --chan-trim:#DEB872;
       --chan-bow0:#3E8CE2; --chan-bow1:#72C4FA; --chan-bow-dark:#2457A0;
       --chan-eye0:#172B59; --chan-eye1:#3D74D9; --chan-eye2:#A6DFFF;
-      --chan-mark:#2E5BC8; --chan-frill-shade:#CDDDF2; --chan-glow:#4D7BFF;
+      --chan-mark:#2E5BC8; --chan-frill-shade:#CDDDF2; --chan-glow:#4D7BFF; --chan-glow-op:0.18;
       --chan-z:#7FA3F5; --chan-note:#4D82EB;
       --chan-bubble-stroke:#8BB8FA; --chan-bubble-fill:#FFFFFF;
     }
-    [data-outfit="abyss"] {
+    .chan-root[data-outfit="abyss"] {
       --chan-ink:#122932;
       --chan-h0:#16404D; --chan-h1:#216E80; --chan-h2:#36A8B8; --chan-h3:#96EEEC;
       --chan-h-hi:#8EE8EE;
@@ -128,7 +261,7 @@ window.__ModuleLoader__.load({
       --chan-z:#5CC4CE; --chan-note:#2FA2B2;
       --chan-bubble-stroke:#7EDEE3;
     }
-    [data-outfit="ice"] {
+    .chan-root[data-outfit="ice"] {
       --chan-ink:#243854;
       --chan-h0:#3D628C; --chan-h1:#6495C7; --chan-h2:#98C6EB; --chan-h3:#E3F4FF;
       --chan-h-hi:#D8EEFF;
@@ -141,7 +274,7 @@ window.__ModuleLoader__.load({
       --chan-z:#87B9EC; --chan-note:#5D98D4;
       --chan-bubble-stroke:#A7D5FA;
     }
-    [data-outfit="sakura"] {
+    .chan-root[data-outfit="sakura"] {
       --chan-ink:#381F36;
       --chan-h0:#5C2F57; --chan-h1:#904D7D; --chan-h2:#CC7FA7; --chan-h3:#FFD8E8;
       --chan-h-hi:#FCC6DE;
@@ -154,6 +287,19 @@ window.__ModuleLoader__.load({
       --chan-z:#D487B2; --chan-note:#C45D91;
       --chan-bubble-stroke:#F2A8C9;
     }
+
+    /* Circadian tide lighting: gentle ambient halo tint without timers. */
+    .chan-root[data-tide="dawn"] { --chan-glow:#F5B39A; --chan-glow-op:0.19; }
+    .chan-root[data-tide="dusk"] { --chan-glow:#E89DB0; --chan-glow-op:0.2; }
+    .chan-root[data-tide="night"] { --chan-glow-op:0.22; }
+
+    /* Pelagic depth zones: subtle bioluminescent progression on longer turns. */
+    .chan-root[data-zone="twilight"] { --chan-glow-op:0.24; }
+    .chan-root[data-zone="midnight"] { --chan-glow-op:0.29; }
+    .chan-root[data-zone="abyss"] { --chan-glow-op:0.34; }
+    .chan-root[data-zone="midnight"] .chan-bubble,
+    .chan-root[data-zone="abyss"] .chan-bubble { stroke-width:1.45; }
+    .chan-root[data-zone="abyss"] .chan-depth-track { box-shadow:0 0 8px var(--chan-glow); }
 
     .chan-ink { stroke:var(--chan-ink); }
     .chan-ink-fill { fill:var(--chan-ink); }
@@ -182,44 +328,65 @@ window.__ModuleLoader__.load({
     .chan-mark { fill:var(--chan-mark); stroke:var(--chan-mark); }
     .chan-frill-shade { fill:var(--chan-frill-shade); }
     .chan-glow-stop { stop-color:var(--chan-glow); }
+    .chan-glow-center { stop-opacity:var(--chan-glow-op); }
 
-    /* Depth gauge, tucked against her left side while the turn dives. */
+    /* Ambient detail pins (hidden unless their data flag is active). */
+    .chan-unread-dot { fill:var(--chan-bow1); opacity:0; pointer-events:none; transition:opacity .2s linear; }
+    .chan-root[data-unread="on"] .chan-unread-dot { opacity:0.9; animation:chan-pulse 2.2s ease-in-out infinite; }
+    .chan-bond-pin { opacity:0; transition:opacity .25s linear; }
+    .chan-root[data-bond="gold"] .chan-bond-pin { opacity:1; }
+    .chan-stall-drop { opacity:0; transition:opacity .3s linear; }
+    .chan-root[data-stall="on"] .chan-stall-drop { opacity:1; animation:chan-stall 2.8s ease-in-out infinite; }
+    .chan-root[data-stall="on"] .chan-depth-track { animation:chan-stall-glow 2.8s ease-in-out infinite; }
+
+    /* Blush intensity increases on rapid pet combos. */
+    .chan-blush { opacity:0.76; transition:opacity .18s linear; }
+    .chan-root[data-pet-tier="2"] .chan-blush,
+    .chan-root[data-pet-tier="3"] .chan-blush { opacity:0.96; }
+
+    /* Depth gauge: anchored to the character center so both shrink-wrapped and full-width docks work. */
     .chan-depth {
-      position:absolute; right:calc(100% + 7px); bottom:12px;
+      position:absolute; right:calc(50% + 55px); bottom:12px;
       display:flex; flex-direction:row-reverse; align-items:flex-end; gap:7px;
       opacity:0; transition:opacity .3s linear; pointer-events:none;
     }
-    [data-phase="work"] .chan-depth,
-    [data-phase="wait"] .chan-depth { opacity:1; }
+    .chan-root[data-phase="work"] .chan-depth,
+    .chan-root[data-phase="wait"] .chan-depth,
+    .chan-root[data-phase="cheer"][data-recap="on"] .chan-depth { opacity:1; }
     .chan-depth-track {
       position:relative; width:5px; height:52px; border-radius:3px; overflow:hidden;
-      background:var(--dsw-alias-bg-layer-2);
-      border:1px solid var(--dsw-alias-border-l1);
+      background:var(--dsw-alias-bg-layer-2, rgba(128,128,128,.16));
+      border:1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28));
     }
     .chan-depth-fill {
       position:absolute; left:0; right:0; bottom:0;
       background:linear-gradient(to top, var(--chan-bow0), var(--chan-h3));
       transition:height .9s linear;
     }
-    .chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:rgba(255,255,255,.28); }
+    .chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:var(--dsw-alias-border-l1, rgba(128,128,128,.35)); }
     .chan-depth-text {
-      font:600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-      color:var(--dsw-alias-label-secondary); padding-bottom:1px; white-space:nowrap;
+      font:600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color:var(--dsw-alias-label-secondary, #8E96B0); padding-bottom:1px; white-space:nowrap;
     }
 
-    /* Small notice chip, to the right of the character so the dock never reflows. */
+    /* Status chip (always mounted for aria-live="polite"; collapses when empty). */
     .chan-chip {
-      position:absolute; left:calc(50% + 52px); bottom:18px; max-width:min(200px, 40vw);
+      position:absolute; left:calc(50% + 52px); bottom:18px; max-width:min(190px, 38vw);
       padding:3px 9px; border-radius:999px;
       font:500 11px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
-      color:var(--dsw-alias-label-secondary);
-      background:var(--dsw-alias-bg-layer-2);
-      border:1px solid var(--dsw-alias-border-l1);
+      color:var(--dsw-alias-label-secondary, #8E96B0);
+      background:var(--dsw-alias-bg-layer-2, rgba(32,36,52,.9));
+      border:1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28));
       white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
       animation:chan-fade-in .18s ease-out both;
     }
+    .chan-chip:empty { display:none; }
 
-    @media (max-width: 520px) { .chan-depth { display:none; } }
+    @media (max-width: 520px) {
+      .chan-depth { display:none; }
+      .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:0; }
+      .chan-chip { left:50%; bottom:calc(100% + 2px); transform:translateX(-50%); max-width:min(210px, 85vw); }
+    }
 
     /* Faces: every expression is drawn, the phase picks which one is visible. */
     .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
@@ -227,87 +394,112 @@ window.__ModuleLoader__.load({
     .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet {
       opacity:0; transition:opacity .16s linear;
     }
-    [data-phase="sleep"] .chan-eyes-closed,
-    [data-phase="wake"] .chan-eyes-open,
-    [data-phase="work"] .chan-eyes-open,
-    [data-phase="wait"] .chan-eyes-open,
-    [data-phase="cheer"] .chan-eyes-cheer { opacity:1; }
-    [data-phase="wake"] .chan-brows-calm,
-    [data-phase="work"] .chan-brows-calm,
-    [data-phase="wait"] .chan-brows-wait { opacity:1; }
-    [data-phase="sleep"] .chan-mouth-sleep,
-    [data-phase="wake"] .chan-mouth-smile,
-    [data-phase="work"] .chan-mouth-smile,
-    [data-phase="wait"] .chan-mouth-smile,
-    [data-phase="cheer"] .chan-mouth-sing { opacity:1; }
-    [data-pet="on"] .chan-eyes-open,
-    [data-pet="on"] .chan-eyes-closed,
-    [data-pet="on"] .chan-eyes-cheer,
-    [data-pet="on"] .chan-brows-calm,
-    [data-pet="on"] .chan-brows-wait,
-    [data-pet="on"] .chan-mouth-smile,
-    [data-pet="on"] .chan-mouth-sleep,
-    [data-pet="on"] .chan-mouth-sing { opacity:0; }
-    [data-pet="on"] .chan-eyes-happy,
-    [data-pet="on"] .chan-mouth-pet { opacity:1; }
+    .chan-root[data-phase="sleep"] .chan-eyes-closed,
+    .chan-root[data-phase="wake"] .chan-eyes-open,
+    .chan-root[data-phase="work"] .chan-eyes-open,
+    .chan-root[data-phase="wait"] .chan-eyes-open,
+    .chan-root[data-phase="cheer"] .chan-eyes-cheer { opacity:1; }
+    .chan-root[data-phase="wake"] .chan-brows-calm,
+    .chan-root[data-phase="work"] .chan-brows-calm,
+    .chan-root[data-phase="wait"] .chan-brows-wait { opacity:1; }
+    .chan-root[data-phase="sleep"] .chan-mouth-sleep,
+    .chan-root[data-phase="wake"] .chan-mouth-smile,
+    .chan-root[data-phase="work"] .chan-mouth-smile,
+    .chan-root[data-phase="wait"] .chan-mouth-smile,
+    .chan-root[data-phase="cheer"] .chan-mouth-sing { opacity:1; }
 
-    /* Body motion, one pose per phase. */
-    [data-phase="sleep"] .chan-body { animation:chan-breathe 3.6s ease-in-out infinite; }
-    [data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
-    [data-phase="work"] .chan-body { animation:chan-float 2.8s ease-in-out infinite; }
-    [data-phase="wait"] .chan-body { animation:chan-bob .9s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-body { animation:chan-bob .55s ease-in-out infinite; }
-    [data-pet="on"] .chan-body { animation:chan-pop .68s cubic-bezier(.3,.1,.3,1); }
+    /* Organic pure-CSS eye blink during work/wait (paused when petting). */
+    .chan-root[data-phase="work"][data-pet="off"] .chan-eyes-open,
+    .chan-root[data-phase="wait"][data-pet="off"] .chan-eyes-open { animation:chan-blink-open 7.3s steps(1, end) infinite; }
+    .chan-root[data-phase="work"][data-pet="off"] .chan-eyes-closed,
+    .chan-root[data-phase="wait"][data-pet="off"] .chan-eyes-closed { animation:chan-blink-closed 7.3s steps(1, end) infinite; }
+
+    .chan-root[data-pet="on"] .chan-eyes-open,
+    .chan-root[data-pet="on"] .chan-eyes-closed,
+    .chan-root[data-pet="on"] .chan-eyes-cheer,
+    .chan-root[data-pet="on"] .chan-brows-calm,
+    .chan-root[data-pet="on"] .chan-brows-wait,
+    .chan-root[data-pet="on"] .chan-mouth-smile,
+    .chan-root[data-pet="on"] .chan-mouth-sleep,
+    .chan-root[data-pet="on"] .chan-mouth-sing { opacity:0; animation:none; }
+    .chan-root[data-pet="on"] .chan-eyes-happy,
+    .chan-root[data-pet="on"] .chan-mouth-pet { opacity:1; }
+    /* Tickled tier (5+ rapid clicks): > < eyes! */
+    .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-happy { opacity:0; }
+    .chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-cheer { opacity:1; }
+
+    /* Body motion, prime-ratio durations so loops rarely sync robotically. */
+    .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
+    .chan-root[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
+    .chan-root[data-phase="work"] .chan-body { animation:chan-float 3.1s ease-in-out infinite; }
+    .chan-root[data-phase="wait"] .chan-body { animation:chan-bob .9s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-body { animation:chan-bob .56s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"][data-cheer="big"] .chan-body { animation:chan-bob .4s ease-in-out infinite; }
+    .chan-root[data-pet="on"][data-pet-alt="a"] .chan-body { animation:chan-pop-a .72s cubic-bezier(.3,.1,.3,1); }
+    .chan-root[data-pet="on"][data-pet-alt="b"] .chan-body { animation:chan-pop-b .72s cubic-bezier(.3,.1,.3,1); }
+    .chan-root[data-pet="on"][data-pet-tier="3"][data-pet-alt="a"] .chan-body { animation:chan-wiggle-a .72s ease-in-out; }
+    .chan-root[data-pet="on"][data-pet-tier="3"][data-pet-alt="b"] .chan-body { animation:chan-wiggle-b .72s ease-in-out; }
 
     /* Fin tail and hair follow the mood. */
-    [data-phase="sleep"] .chan-tail { animation:chan-tail 4.4s ease-in-out infinite; }
-    [data-phase="work"] .chan-tail { animation:chan-tail 1.15s ease-in-out infinite; }
-    [data-phase="wait"] .chan-tail { animation:chan-tail 2.1s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-tail { animation:chan-tail .7s ease-in-out infinite; }
-    [data-phase="work"] .chan-hairback { animation:chan-sway 4.6s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-hairback { animation:chan-sway 1.6s ease-in-out infinite; }
+    .chan-root[data-phase="sleep"] .chan-tail { animation:chan-tail 5.3s ease-in-out infinite; }
+    .chan-root[data-phase="work"] .chan-tail { animation:chan-tail 1.3s ease-in-out infinite; }
+    .chan-root[data-phase="wait"] .chan-tail { animation:chan-tail 2.1s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-tail { animation:chan-tail .7s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"][data-cheer="big"] .chan-tail,
+    .chan-root[data-pet="on"][data-pet-tier="2"] .chan-tail,
+    .chan-root[data-pet="on"][data-pet-tier="3"] .chan-tail { animation:chan-tail .45s ease-in-out infinite; }
+    .chan-root[data-phase="work"] .chan-hairback { animation:chan-sway 4.7s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-hairback { animation:chan-sway 1.4s ease-in-out infinite; }
 
     /* Effects: each group belongs to a phase. */
     .chan-z { fill:none; stroke:var(--chan-z); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
     .chan-bubble { fill:var(--chan-bubble-fill); fill-opacity:.48; stroke:var(--chan-bubble-stroke); stroke-width:1.25; }
+    .chan-spout-drop { fill:var(--chan-bubble-fill); fill-opacity:.65; stroke:var(--chan-bubble-stroke); stroke-width:1; }
     .chan-note-fill { fill:var(--chan-note); }
     .chan-note-stroke { fill:none; stroke:var(--chan-note); stroke-width:1.7; stroke-linecap:round; }
-    .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts { opacity:0; transition:opacity .2s linear; }
-    [data-phase="sleep"] .chan-zzz { opacity:1; }
-    [data-phase="sleep"] .chan-z { animation:chan-drift 2.8s ease-in-out infinite; }
-    [data-phase="sleep"] .chan-z2 { animation-delay:.9s; }
-    [data-phase="sleep"] .chan-z3 { animation-delay:1.8s; }
-    [data-phase="work"] .chan-bubbles { opacity:1; }
-    [data-phase="work"] .chan-bubble { animation:chan-rise 2.6s ease-in-out infinite; }
-    [data-phase="work"] .chan-b2 { animation-delay:.75s; }
-    [data-phase="work"] .chan-b3 { animation-delay:1.5s; }
-    [data-phase="work"] .chan-notes,
-    [data-phase="cheer"] .chan-notes { opacity:1; }
-    [data-phase="work"] .chan-note,
-    [data-phase="cheer"] .chan-note { animation:chan-note 2.4s ease-in-out infinite; }
-    [data-phase="work"] .chan-note-b,
-    [data-phase="cheer"] .chan-note-b { animation-delay:.85s; }
-    [data-phase="wait"] .chan-q { opacity:1; animation:chan-q 1.5s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-sparkles,
-    [data-pet="on"] .chan-sparkles { opacity:1; }
-    [data-phase="cheer"] .chan-sparkle,
-    [data-pet="on"] .chan-sparkle { animation:chan-sparkle 1.25s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-sparkle-b { animation-delay:.3s; }
-    [data-phase="cheer"] .chan-sparkle-c { animation-delay:.6s; }
-    [data-phase="cheer"] .chan-sparkle-d { animation-delay:.9s; }
-    [data-pet="on"] .chan-hearts { opacity:1; }
-    [data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
-    [data-pet="on"] .chan-heart-b { animation-delay:.16s; }
+    .chan-spout, .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts { opacity:0; transition:opacity .2s linear; }
+    .chan-root[data-phase="wake"] .chan-spout { opacity:1; }
+    .chan-root[data-phase="wake"] .chan-spout-drop { animation:chan-spout .62s ease-out both; }
+    .chan-root[data-phase="wake"] .chan-sd2 { animation-delay:.06s; }
+    .chan-root[data-phase="wake"] .chan-sd3 { animation-delay:.12s; }
+    .chan-root[data-phase="sleep"] .chan-zzz { opacity:1; }
+    .chan-root[data-phase="sleep"] .chan-z { animation:chan-drift 2.9s ease-in-out infinite; }
+    .chan-root[data-phase="sleep"] .chan-z2 { animation-delay:.95s; }
+    .chan-root[data-phase="sleep"] .chan-z3 { animation-delay:1.9s; }
+    .chan-root[data-phase="work"] .chan-bubbles { opacity:1; }
+    .chan-root[data-phase="work"] .chan-bubble { animation:chan-rise 2.9s ease-in-out infinite; }
+    .chan-root[data-phase="work"] .chan-b2 { animation-delay:.85s; }
+    .chan-root[data-phase="work"] .chan-b3 { animation-delay:1.7s; }
+    .chan-root[data-phase="work"] .chan-notes,
+    .chan-root[data-phase="cheer"] .chan-notes { opacity:1; }
+    .chan-root[data-phase="work"] .chan-note,
+    .chan-root[data-phase="cheer"] .chan-note { animation:chan-note 3.7s ease-in-out infinite; }
+    .chan-root[data-phase="work"] .chan-note-b,
+    .chan-root[data-phase="cheer"] .chan-note-b { animation-delay:1.25s; }
+    .chan-root[data-phase="wait"] .chan-q { opacity:1; animation:chan-q 1.5s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-sparkles,
+    .chan-root[data-pet="on"] .chan-sparkles { opacity:1; }
+    .chan-root[data-phase="cheer"] .chan-sparkle,
+    .chan-root[data-pet="on"] .chan-sparkle { animation:chan-sparkle 1.25s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-sparkle-b,
+    .chan-root[data-pet="on"] .chan-sparkle-b { animation-delay:.3s; }
+    .chan-root[data-phase="cheer"] .chan-sparkle-c,
+    .chan-root[data-pet="on"] .chan-sparkle-c { animation-delay:.6s; }
+    .chan-root[data-phase="cheer"] .chan-sparkle-d,
+    .chan-root[data-pet="on"] .chan-sparkle-d { animation-delay:.9s; }
+    .chan-root[data-pet="on"] .chan-hearts { opacity:1; }
+    .chan-root[data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
+    .chan-root[data-pet="on"] .chan-heart-b { animation-delay:.16s; }
 
     /* Hands: resting in sleep/wake/work, raised arm in wait, raised cheering arms in cheer. */
     .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up { transition:opacity .18s linear; }
     .chan-arms-cheer, .chan-hand-up { opacity:0; }
-    [data-phase="wait"] .chan-arm-r { opacity:0; }
-    [data-phase="wait"] .chan-hand-up { opacity:1; }
-    [data-phase="cheer"] .chan-arms-rest { opacity:0; }
-    [data-phase="cheer"] .chan-arms-cheer { opacity:1; }
-    [data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
-    [data-phase="cheer"] .chan-hand-r { animation:chan-clap-r .56s ease-in-out infinite; }
+    .chan-root[data-phase="wait"] .chan-arm-r { opacity:0; }
+    .chan-root[data-phase="wait"] .chan-hand-up { opacity:1; }
+    .chan-root[data-phase="cheer"] .chan-arms-rest { opacity:0; }
+    .chan-root[data-phase="cheer"] .chan-arms-cheer { opacity:1; }
+    .chan-root[data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
+    .chan-root[data-phase="cheer"] .chan-hand-r { animation:chan-clap-r .56s ease-in-out infinite; }
 
     @keyframes chan-breathe {
       0%, 100% { transform:translateY(0); }
@@ -327,13 +519,33 @@ window.__ModuleLoader__.load({
       0%, 100% { transform:translateY(0); }
       50%      { transform:translateY(-1.5px); }
     }
-    @keyframes chan-pop {
+    @keyframes chan-pop-a {
       0%   { transform:translateY(0); }
       22%  { transform:translateY(-7px); }
       44%  { transform:translateY(0); }
       62%  { transform:translateY(-2.6px); }
       82%  { transform:translateY(0); }
       100% { transform:translateY(0); }
+    }
+    @keyframes chan-pop-b {
+      0%   { transform:translateY(0); }
+      22%  { transform:translateY(-7px); }
+      44%  { transform:translateY(0); }
+      62%  { transform:translateY(-2.6px); }
+      82%  { transform:translateY(0); }
+      100% { transform:translateY(0); }
+    }
+    @keyframes chan-wiggle-a {
+      0%, 100% { transform:translate(0, 0); }
+      20%      { transform:translate(-2px, -4px); }
+      45%      { transform:translate(2px, -2px); }
+      70%      { transform:translate(-1.5px, -1px); }
+    }
+    @keyframes chan-wiggle-b {
+      0%, 100% { transform:translate(0, 0); }
+      20%      { transform:translate(-2px, -4px); }
+      45%      { transform:translate(2px, -2px); }
+      70%      { transform:translate(-1.5px, -1px); }
     }
     @keyframes chan-sway {
       0%, 100% { transform:translateX(0); }
@@ -342,6 +554,11 @@ window.__ModuleLoader__.load({
     @keyframes chan-tail {
       0%, 100% { transform:translateX(0); }
       50%      { transform:translateX(2.4px); }
+    }
+    @keyframes chan-spout {
+      0%   { opacity:0; transform:translateY(4px); }
+      30%  { opacity:1; transform:translateY(-3px); }
+      100% { opacity:0; transform:translateY(-10px); }
     }
     @keyframes chan-drift {
       0%   { opacity:0; transform:translate(0, 5px); }
@@ -382,16 +599,51 @@ window.__ModuleLoader__.load({
       0%, 100%   { transform:translate(0, 0); }
       45%, 55%   { transform:translate(-2.2px, -3.2px); }
     }
+    @keyframes chan-blink-open {
+      0%, 94%   { opacity:1; }
+      95%, 97%  { opacity:0; }
+      98%, 100% { opacity:1; }
+    }
+    @keyframes chan-blink-closed {
+      0%, 94%   { opacity:0; }
+      95%, 97%  { opacity:1; }
+      98%, 100% { opacity:0; }
+    }
+    @keyframes chan-pulse {
+      0%, 100% { opacity:0.35; }
+      50%      { opacity:0.95; }
+    }
+    @keyframes chan-stall {
+      0%, 100% { opacity:0.55; transform:translateY(0); }
+      50%      { opacity:0.95; transform:translateY(1.8px); }
+    }
+    @keyframes chan-stall-glow {
+      0%, 100% { opacity:0.8; }
+      50%      { opacity:1; }
+    }
     @keyframes chan-fade-in {
       from { opacity:0; transform:translateY(2px); }
       to   { opacity:1; transform:translateY(0); }
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
+      .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+      .chan-brows-calm, .chan-brows-wait,
+      .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+      .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
+      .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
+      .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
       .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
       .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
-      .chan-depth-fill { animation:none; transition:none; }
-      .chan-bubble, .chan-note, .chan-sparkle, .chan-heart { opacity:0; }
+      .chan-depth-fill { animation:none !important; transition:none !important; }
+      /* Calm Tide parity: keep one static signifier visible per active state. */
+      .chan-z2, .chan-z3, .chan-b1, .chan-b3, .chan-note,
+      .chan-sparkle-a, .chan-sparkle-c, .chan-sparkle-d, .chan-heart-b, .chan-spout { opacity:0 !important; }
+      .chan-root[data-phase="sleep"] .chan-z1,
+      .chan-root[data-phase="work"] .chan-b2,
+      .chan-root[data-phase="cheer"] .chan-sparkle-b,
+      .chan-root[data-pet="on"] .chan-heart-a { opacity:0.85 !important; }
     }
     `
 
@@ -558,8 +810,6 @@ window.__ModuleLoader__.load({
      * palette applies, and what moves. All coordinates live in a 120x120 view box.
      */
     function createArt(h) {
-      let defaultCached = null
-
       const build = (idPrefix) => {
         const hair = `${idPrefix}-hair`
         const bangs = `${idPrefix}-bangs`
@@ -653,9 +903,9 @@ window.__ModuleLoader__.load({
               { className: 'chan-tail' },
               h('path', {
                 d:
-                  'M70 98 C86 112 106 108 110.5 91 C111.8 86 115.6 81.5 118.8 79.2 ' +
-                  'C114.6 78.6 110.2 80.4 107.0 83.6 C105.6 79.2 102.2 75.8 98.4 74.2 ' +
-                  'C99.6 79.0 101.6 83.2 103.2 87.2 C99.2 98.6 84.5 100.4 74 91.5 Z',
+                  'M70 98 C85 111 104 107.5 108.5 91 C109.8 86 113.6 81.8 116.8 79.5 ' +
+                  'C112.6 78.9 108.2 80.7 105.0 83.8 C103.6 79.4 100.4 76.0 96.6 74.4 ' +
+                  'C97.8 79.2 99.8 83.2 101.4 87.2 C97.4 98.4 83.5 100.2 73.5 91.5 Z',
                 fill: `url(#${tail})`,
                 className: 'chan-ink',
                 strokeWidth: 1.8,
@@ -663,7 +913,7 @@ window.__ModuleLoader__.load({
                 strokeLinecap: 'round',
               }),
               h('path', {
-                d: 'M74 97.8 C85.5 106.5 101.2 105.2 106.4 92',
+                d: 'M74 97.6 C84.5 106.0 99.4 104.8 104.4 92',
                 fill: 'none',
                 className: 'chan-belly-stroke',
                 strokeWidth: 2.1,
@@ -903,6 +1153,12 @@ window.__ModuleLoader__.load({
                 strokeWidth: 1.15,
                 strokeLinejoin: 'round',
               }),
+              h('circle', {
+                cx: 60,
+                cy: 77.6,
+                r: 2.3,
+                className: 'chan-unread-dot',
+              }),
             ),
 
             // Resting arms (double-stroke outline, cuffs, little hands).
@@ -934,7 +1190,7 @@ window.__ModuleLoader__.load({
                   strokeLinecap: 'round',
                 }),
                 h('circle', { cx: 43.0, cy: 87.8, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.3 }),
-                h('circle', { cx: 44.8, cy: 87.0, r: 4.1, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+                h('circle', { cx: 44.8, cy: 87.0, r: 4.1, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
               ),
               h(
                 'g',
@@ -961,7 +1217,7 @@ window.__ModuleLoader__.load({
                   strokeLinecap: 'round',
                 }),
                 h('circle', { cx: 77.0, cy: 87.8, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.3 }),
-                h('circle', { cx: 75.2, cy: 87.0, r: 4.1, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+                h('circle', { cx: 75.2, cy: 87.0, r: 4.1, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
               ),
             ),
 
@@ -1015,7 +1271,7 @@ window.__ModuleLoader__.load({
             // Soft rosy blush cheeks with hash marks.
             h(
               'g',
-              { opacity: 0.76 },
+              { className: 'chan-blush' },
               h('ellipse', { cx: 42, cy: 65.2, rx: 5.7, ry: 3.2, fill: '#FFA8B8' }),
               h('ellipse', { cx: 78, cy: 65.2, rx: 5.7, ry: 3.2, fill: '#FFA8B8' }),
               h('path', {
@@ -1188,6 +1444,14 @@ window.__ModuleLoader__.load({
                 strokeLinejoin: 'round',
               }),
               h('circle', { cx: 0, cy: 0.6, r: 2.4, className: 'chan-bow-dark chan-ink', strokeWidth: 1.4 }),
+              h('path', {
+                className: 'chan-bond-pin',
+                d: star(-1.5, -5.2, 2.8),
+                fill: '#FFD54A',
+                stroke: '#B57B14',
+                strokeWidth: 0.7,
+                strokeLinejoin: 'round',
+              }),
             ),
 
             // Active pose arms drawn above hairfront so gestures pop clearly.
@@ -1209,7 +1473,7 @@ window.__ModuleLoader__.load({
                 strokeLinecap: 'round',
               }),
               h('circle', { cx: 94.2, cy: 62.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-              h('circle', { cx: 95.8, cy: 58.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+              h('circle', { cx: 95.8, cy: 58.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
             ),
 
             h(
@@ -1233,7 +1497,7 @@ window.__ModuleLoader__.load({
                   strokeLinecap: 'round',
                 }),
                 h('circle', { cx: 25.0, cy: 60.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-                h('circle', { cx: 23.2, cy: 56.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+                h('circle', { cx: 23.2, cy: 56.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
               ),
               h(
                 'g',
@@ -1253,12 +1517,29 @@ window.__ModuleLoader__.load({
                   strokeLinecap: 'round',
                 }),
                 h('circle', { cx: 95.0, cy: 60.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-                h('circle', { cx: 96.8, cy: 56.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+                h('circle', { cx: 96.8, cy: 56.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
               ),
             ),
           ),
 
           // Effects, outside the body group so they do not bob with her.
+          h(
+            'g',
+            { className: 'chan-spout' },
+            h('circle', { className: 'chan-spout-drop chan-sd1', cx: 56, cy: 13, r: 1.7 }),
+            h('circle', { className: 'chan-spout-drop chan-sd2', cx: 60.5, cy: 10, r: 2.2 }),
+            h('circle', { className: 'chan-spout-drop chan-sd3', cx: 65, cy: 13.5, r: 1.5 }),
+          ),
+
+          h(
+            'g',
+            { className: 'chan-stall-drop' },
+            h('path', {
+              d: 'M86 30 C84.2 33 84.2 36 86 37.2 C87.8 36 87.8 33 86 30 Z',
+              className: 'chan-bubble',
+            }),
+          ),
+
           h(
             'g',
             { className: 'chan-zzz' },
@@ -1369,10 +1650,6 @@ window.__ModuleLoader__.load({
       }
 
       return function art(idPrefix = 'chan') {
-        if (idPrefix === 'chan') {
-          if (defaultCached === null) defaultCached = build('chan')
-          return defaultCached
-        }
         return build(idPrefix)
       }
     }
@@ -1380,152 +1657,400 @@ window.__ModuleLoader__.load({
     /* ---- src/audio.js ---- */
 
     const SOUND_KEY = 'deepseek-chan.sound'
+    const CHIME_LEASE_KEY = 'deepseek-chan.chimeAt'
 
     /**
-     * Two soft sine notes. Level in dBFS at the peak, so tuning is one number:
+     * Soft synthesized WebAudio cues. Peak level in dBFS so tuning is one number:
      * 0.045 was -26.9 dB, then +3 dB, then +8 dB -> about -16 dB.
      */
     const CHIME_DB = -16
     const CHIME_GAIN = 10 ** (CHIME_DB / 20)
     const CHIME_COOLDOWN_MS = 1200
+    const RESUME_STALE_MS = 1500
+
+    const CUE_NOTES = {
+      done: [
+        [784, 0, 0.32, 1],
+        [1046.5, 0.1, 0.32, 1],
+      ],
+      deep: [
+        [784, 0, 0.38, 0.9],
+        [987.77, 0.1, 0.4, 0.92],
+        [1174.66, 0.21, 0.44, 0.96],
+      ],
+      wait: [
+        [329.63, 0, 0.18, 0.65],
+        [392.0, 0.13, 0.22, 0.6],
+      ],
+    }
 
     /**
-     * Synthesized turn-end chime controller backed by `window.localStorage` and
-     * WebAudio. Off by default unless the user opts in via right-click.
+     * Synthesized oceanic WebAudio cue controller backed by `window.localStorage`.
+     * Off by default unless the user opts in via right-click or `M`.
+     * Coordinates mute state and chime cooldown across open tabs.
      */
     function createChimeController(win, nowFn = () => Date.now()) {
       let audioContext = null
-      let lastChimeAt = 0
+      let lastChimeAt = -Infinity
+      let disposeUnlock = null
+      const listeners = new Set()
 
-      const soundIsOff = () => {
+      const readStorage = (key) => {
         try {
-          return win.localStorage.getItem(SOUND_KEY) !== 'on'
+          return win.localStorage.getItem(key)
         } catch {
-          return true
+          return null
         }
       }
 
-      const rememberSound = (off) => {
+      const writeStorage = (key, value) => {
         try {
-          win.localStorage.setItem(SOUND_KEY, off ? 'off' : 'on')
+          win.localStorage.setItem(key, String(value))
         } catch {
           /* storage is optional */
         }
       }
 
-      // A browser only lets audio start after a gesture, so the first interaction
-      // creates the context; Electron usually allows it straight away.
-      const unlockAudio = () => {
-        try {
-          const Ctor = win.AudioContext || win.webkitAudioContext
-          if (!Ctor) return
-          if (audioContext === null) audioContext = new Ctor()
-          if (audioContext.state === 'suspended') audioContext.resume().catch(() => {})
-        } catch {
-          /* audio is a nicety */
+      const notifyListeners = () => {
+        const off = soundIsOff()
+        for (const listener of listeners) {
+          try {
+            listener(off)
+          } catch {
+            /* ignore subscriber errors */
+          }
         }
       }
 
-      const chime = () => {
-        if (soundIsOff()) return false
-        unlockAudio()
-        if (audioContext === null || audioContext.state !== 'running') return false
+      const soundIsOff = () => readStorage(SOUND_KEY) !== 'on'
+
+      const rememberSound = (off) => {
+        writeStorage(SOUND_KEY, off ? 'off' : 'on')
+        notifyListeners()
+      }
+
+      const subscribeSound = (listener) => {
+        listeners.add(listener)
+        const onStorage = (event) => {
+          if (!event || event.key === null || event.key === SOUND_KEY) notifyListeners()
+        }
+        const canListen = typeof win?.addEventListener === 'function'
+        if (canListen) win.addEventListener('storage', onStorage)
+        return () => {
+          listeners.delete(listener)
+          if (canListen && typeof win?.removeEventListener === 'function') {
+            win.removeEventListener('storage', onStorage)
+          }
+        }
+      }
+
+      const ensureContext = () => {
         try {
-          const now = audioContext.currentTime
-          const master = audioContext.createGain()
+          const Ctor = win.AudioContext || win.webkitAudioContext
+          if (!Ctor) return null
+          if (audioContext === null || audioContext.state === 'closed') {
+            audioContext = new Ctor()
+          }
+          return audioContext
+        } catch {
+          return null
+        }
+      }
+
+      /**
+       * Ensure the AudioContext exists and attempt to resume it if suspended.
+       * Returns a Promise resolving to `true` when the context is `running`.
+       */
+      const unlockAudio = () => {
+        const ctx = ensureContext()
+        if (ctx === null) return Promise.resolve(false)
+        if (ctx.state === 'running') return Promise.resolve(true)
+        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          try {
+            return Promise.resolve(ctx.resume())
+              .then(() => ctx.state === 'running')
+              .catch(() => false)
+          } catch {
+            return Promise.resolve(false)
+          }
+        }
+        return Promise.resolve(false)
+      }
+
+      const playCueNow = (kind = 'done') => {
+        if (soundIsOff()) return false
+        const ctx = ensureContext()
+        if (ctx === null || ctx.state !== 'running') return false
+        try {
+          const now = ctx.currentTime
+          const master = ctx.createGain()
           master.gain.value = CHIME_GAIN
-          master.connect(audioContext.destination)
-          const notes = [
-            [784, 0],
-            [1046.5, 0.1],
-          ]
-          for (const [frequency, offset] of notes) {
+          master.connect(ctx.destination)
+
+          if (kind === 'pet') {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(320, now)
+            if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+              osc.frequency.exponentialRampToValueAtTime(640, now + 0.085)
+            }
+            gain.gain.setValueAtTime(0.0001, now)
+            gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015)
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.onended = () => {
+              try {
+                master.disconnect()
+              } catch {
+                /* ignore */
+              }
+            }
+            osc.start(now)
+            osc.stop(now + 0.11)
+            return true
+          }
+
+          const notes = CUE_NOTES[kind] || CUE_NOTES.done
+          notes.forEach(([frequency, offset, decay, level], index) => {
             const start = now + offset
-            const oscillator = audioContext.createOscillator()
-            const gain = audioContext.createGain()
+            const oscillator = ctx.createOscillator()
+            const gain = ctx.createGain()
             oscillator.type = 'sine'
             oscillator.frequency.value = frequency
             gain.gain.setValueAtTime(0.0001, start)
-            gain.gain.exponentialRampToValueAtTime(1, start + 0.02)
-            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32)
+            gain.gain.exponentialRampToValueAtTime(level, start + 0.02)
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + decay)
             oscillator.connect(gain)
             gain.connect(master)
+            if (index === notes.length - 1) {
+              oscillator.onended = () => {
+                try {
+                  master.disconnect()
+                } catch {
+                  /* ignore */
+                }
+              }
+            }
             oscillator.start(start)
-            oscillator.stop(start + 0.36)
-          }
+            oscillator.stop(start + decay + 0.04)
+          })
           return true
         } catch {
-          /* audio is a nicety */
           return false
         }
       }
 
-      /** One chime at most every 1.2 s, whichever session finished. */
-      const ringChime = () => {
-        const now = nowFn()
-        if (now - lastChimeAt < CHIME_COOLDOWN_MS) return false
-        lastChimeAt = now
-        return chime()
+      /**
+       * Synchronous cue trigger when the context is already running.
+       * Kicks off `unlockAudio()` if suspended; returns `true` only when notes played.
+       */
+      const chime = (kind = 'done') => {
+        if (soundIsOff()) return false
+        const ctx = ensureContext()
+        if (ctx === null) return false
+        if (ctx.state === 'suspended') {
+          unlockAudio()
+          return false
+        }
+        return playCueNow(kind)
       }
 
-      return { soundIsOff, rememberSound, unlockAudio, chime, ringChime }
+      /**
+       * Async cue trigger that waits for `AudioContext.resume()` when newly unlocked.
+       * Re-checks mute state and staleness after resume resolves.
+       */
+      const chimeAsync = (kind = 'done') => {
+        if (soundIsOff()) return Promise.resolve(false)
+        const startedAt = nowFn()
+        return unlockAudio().then((ready) => {
+          if (!ready || soundIsOff()) return false
+          if (nowFn() - startedAt > RESUME_STALE_MS) return false
+          return playCueNow(kind)
+        })
+      }
+
+      const canRingAt = (now) => {
+        if (now - lastChimeAt < CHIME_COOLDOWN_MS) return false
+        const shared = Number(readStorage(CHIME_LEASE_KEY))
+        if (Number.isFinite(shared) && shared > 0 && now - shared < CHIME_COOLDOWN_MS) return false
+        return true
+      }
+
+      /** One chime at most every 1.2 s across all tabs; cooldown only updates when audio actually plays. */
+      const ringChime = (kind = 'done') => {
+        const now = nowFn()
+        if (!canRingAt(now)) return false
+        if (soundIsOff()) return false
+        const played = chime(kind)
+        if (played) {
+          lastChimeAt = now
+          writeStorage(CHIME_LEASE_KEY, now)
+        }
+        return played
+      }
+
+      /** Unlock suspended audio on the next user gesture after reload when sound is armed. */
+      const attachUnlockListener = () => {
+        if (disposeUnlock !== null) return disposeUnlock
+        if (typeof win?.addEventListener !== 'function') return () => {}
+        const onGesture = () => {
+          if (!soundIsOff()) unlockAudio()
+        }
+        const opts = { once: true, passive: true }
+        win.addEventListener('pointerdown', onGesture, opts)
+        win.addEventListener('keydown', onGesture, opts)
+        disposeUnlock = () => {
+          if (typeof win?.removeEventListener === 'function') {
+            win.removeEventListener('pointerdown', onGesture, opts)
+            win.removeEventListener('keydown', onGesture, opts)
+          }
+          disposeUnlock = null
+        }
+        return disposeUnlock
+      }
+
+      const dispose = () => {
+        if (disposeUnlock !== null) disposeUnlock()
+        if (audioContext !== null) {
+          const ctx = audioContext
+          audioContext = null
+          try {
+            if (typeof ctx.close === 'function' && ctx.state !== 'closed') {
+              Promise.resolve(ctx.close()).catch(() => {})
+            }
+          } catch {
+            /* ignore close errors */
+          }
+        }
+        listeners.clear()
+      }
+
+      return {
+        soundIsOff,
+        rememberSound,
+        subscribeSound,
+        unlockAudio,
+        chime,
+        chimeAsync,
+        playCue: playCueNow,
+        ringChime,
+        attachUnlockListener,
+        dispose,
+      }
     }
 
     /* ---- src/components.js ---- */
 
-    /** Create React components bound to the host-provided React runtime. */
-    function createComponents(React, { CSS, art, audio }) {
+    /** Create React components bound to the host-provided React runtime and window. */
+    function createComponents(React, { CSS, art, audio, win = null }) {
       const h = React.createElement
 
-      // Fallback hook used only if the slot ever stops providing `useSessionStatus`:
-      // it keeps the hook order stable and simply reports "not running".
-      const NEVER_SOURCE = { subscribe: () => () => {}, getSnapshot: () => false }
-      function useNeverRunning() {
+      // Fallback hooks used only if the slot ever stops providing a source.
+      const NEVER_SOURCE = { subscribe: () => () => {}, getSnapshot: () => '' }
+      function useNeverKey() {
         return React.useSyncExternalStore(NEVER_SOURCE.subscribe, NEVER_SOURCE.getSnapshot)
       }
-
-      /** Fallback locale hook, same shape as the one the bundle passes in. */
       function useNeverLocale() {
         return React.useSyncExternalStore(NEVER_SOURCE.subscribe, () => 'en')
       }
 
+      const readJsonMap = (key) => {
+        try {
+          const raw = win?.localStorage?.getItem(key)
+          if (!raw) return {}
+          const parsed = JSON.parse(raw)
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+        } catch {
+          return {}
+        }
+      }
+
+      const writeOutfitOverride = (sessionId, override) => {
+        if (!sessionId) return
+        try {
+          const map = readJsonMap(OUTFIT_STORAGE_KEY)
+          if (override === 'auto') {
+            delete map[sessionId]
+          } else {
+            delete map[sessionId]
+            map[sessionId] = override
+          }
+          const keys = Object.keys(map)
+          if (keys.length > OUTFIT_STORAGE_LIMIT) {
+            for (const oldKey of keys.slice(0, keys.length - OUTFIT_STORAGE_LIMIT)) delete map[oldKey]
+          }
+          win?.localStorage?.setItem(OUTFIT_STORAGE_KEY, JSON.stringify(map))
+        } catch {
+          /* storage is optional */
+        }
+      }
+
+      const readOutfitOverride = (sessionId) => {
+        if (!sessionId) return 'auto'
+        const map = readJsonMap(OUTFIT_STORAGE_KEY)
+        return typeof map[sessionId] === 'string' ? map[sessionId] : 'auto'
+      }
+
+      const readPetCount = () => {
+        try {
+          const n = Number(win?.localStorage?.getItem(PET_STORAGE_KEY))
+          return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+        } catch {
+          return 0
+        }
+      }
+
+      const writePetCount = (count) => {
+        try {
+          win?.localStorage?.setItem(PET_STORAGE_KEY, String(count))
+        } catch {
+          /* storage is optional */
+        }
+      }
+
       /**
-       * Frame-wide watcher: the dock only exists for the session on screen, but the
-       * chime should follow every turn — including the background ones whose green
-       * badge lights up. Renders nothing.
+       * Frame-wide watcher: tracks primitive sorted keys of running & waiting session
+       * IDs so same-tick `1 -> 1` swaps still trigger a turn-end chime and newly
+       * waiting sessions play a softer sonar blip. Renders nothing.
        */
       function ChimeWatcher(props) {
         const useStatus =
-          typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverRunning
-        const busy = useStatus(selectRunningCount)
-        const previous = React.useRef(null)
+          typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverKey
+        const runningKey = useStatus(selectRunningIdsKey)
+        const waitingKey = useStatus(selectWaitingIdsKey)
+        const prevRunning = React.useRef(null)
+        const prevWaiting = React.useRef(null)
 
         React.useEffect(() => {
-          if (previous.current !== null && busy < previous.current) audio.ringChime()
-          previous.current = busy
-        }, [busy])
+          if (prevRunning.current !== null && typeof runningKey === 'string') {
+            const ended = diffEndedIds(prevRunning.current, runningKey)
+            if (ended.length > 0) audio.ringChime('done')
+          }
+          prevRunning.current = typeof runningKey === 'string' ? runningKey : ''
+        }, [runningKey])
+
+        React.useEffect(() => {
+          if (prevWaiting.current !== null && typeof waitingKey === 'string') {
+            const started = diffStartedIds(prevWaiting.current, waitingKey)
+            if (started.length > 0) audio.ringChime('wait')
+          }
+          prevWaiting.current = typeof waitingKey === 'string' ? waitingKey : ''
+        }, [waitingKey])
+
+        React.useEffect(() => {
+          if (typeof audio.attachUnlockListener !== 'function') return undefined
+          return audio.attachUnlockListener()
+        }, [])
 
         return null
       }
 
-      /** Depth meter: one metre every two seconds, capped so it never lies about the scale. */
+      /** Depth meter: 1 m every 2 s (floor), pauses while waiting, keeps final depth during fade-out. */
       function DepthGauge(props) {
-        const running = props.running === true
-        const [meters, setMeters] = React.useState(0)
-
-        React.useEffect(() => {
-          if (!running) {
-            setMeters(0)
-            return undefined
-          }
-          const started = Date.now()
-          const id = setInterval(() => {
-            setMeters(Math.min(999, Math.round((Date.now() - started) / 2000)))
-          }, 1000)
-          return () => clearInterval(id)
-        }, [running])
-
-        // A visible sliver from the first metre, so the gauge never looks broken.
+        const meters = Number.isFinite(props.meters) && props.meters > 0 ? Math.floor(props.meters) : 0
+        const formatDepth = typeof props.formatDepth === 'function' ? props.formatDepth : (m) => `−${m} m`
         const fill = depthFillPercent(meters)
 
         return h(
@@ -1538,106 +2063,89 @@ window.__ModuleLoader__.load({
             h('span', { className: 'chan-depth-tick', style: { bottom: '33%' } }),
             h('span', { className: 'chan-depth-tick', style: { bottom: '66%' } }),
           ),
-          h('span', { className: 'chan-depth-text' }, `−${meters} m`),
+          h('span', { className: 'chan-depth-text' }, formatDepth(meters)),
         )
       }
 
-      // Fallback counter for environments where React.useId is absent.
+      // Module-local counter combined with React.useId so multiple React roots never collide.
       let nextArtId = 0
       function useArtId() {
-        if (typeof React.useId === 'function') {
-          return `chan-${String(React.useId()).replace(/[^a-zA-Z0-9_-]/g, '')}`
-        }
-        const ref = React.useRef(null)
-        if (ref.current === null) {
+        const reactId = typeof React.useId === 'function' ? React.useId() : ''
+        const seqRef = React.useRef(null)
+        if (seqRef.current === null) {
           nextArtId += 1
-          ref.current = `chan-${nextArtId}`
+          seqRef.current = nextArtId
         }
-        return ref.current
+        const clean = String(reactId).replace(/[^a-zA-Z0-9_-]/g, '')
+        return clean ? `chan-${clean}-${seqRef.current}` : `chan-${seqRef.current}`
       }
 
       function Chan(props) {
-        const t = props.t
+        const t = typeof props.t === 'function' ? props.t : (key) => EN[key] ?? key
         const useStatus =
-          typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverRunning
+          typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useNeverKey
         const useLocale = typeof props.useLocale === 'function' ? props.useLocale : useNeverLocale
         const sessionId = props.sessionId
 
         useLocale()
 
-        const running = useStatus((map) => statusOf(map, sessionId).running === true)
-        const waiting = useStatus((map) => Boolean(statusOf(map, sessionId).pendingInteraction))
+        const running = useStatus((map) => statusOf(map, sessionId).running === true) === true
+        const waiting = Boolean(
+          useStatus((map) => Boolean(statusOf(map, sessionId).pendingInteraction)),
+        )
+        const otherUnread = Number(useStatus((map) => selectOtherUnreadCount(map, sessionId))) || 0
 
-        const [phase, setPhase] = React.useState(PHASE.SLEEP)
+        const [phase, setPhase] = React.useState(() =>
+          running ? (waiting ? PHASE.WAIT : PHASE.WORK) : PHASE.SLEEP,
+        )
         const [petting, setPetting] = React.useState(false)
+        const [petAlt, setPetAlt] = React.useState('a')
+        const [petTier, setPetTier] = React.useState(1)
+        const [petTotal, setPetTotal] = React.useState(() => readPetCount())
         const [muted, setMuted] = React.useState(() => audio.soundIsOff())
-        const [notice, setNotice] = React.useState(null)
+        const [notice, setNotice] = React.useState(null) // { key, params }
+        const [outfitOverride, setOutfitOverride] = React.useState(() => readOutfitOverride(sessionId))
+        const [meters, setMeters] = React.useState(0)
+        const [recap, setRecap] = React.useState(false)
+        const [cheerBig, setCheerBig] = React.useState(false)
+        const [tide, setTide] = React.useState(() => tideOf())
 
-        const wasRunning = React.useRef(false)
+        const wasRunning = React.useRef(null)
+        const prevSessionRef = React.useRef(sessionId)
+        const waitingRef = React.useRef(waiting)
+        const phaseRef = React.useRef(phase)
+        const metersRef = React.useRef(meters)
+        const maxDepthRef = React.useRef(0)
+        const elapsedMsRef = React.useRef(0)
+        const lastTickRef = React.useRef(0)
+        const petComboRef = React.useRef(0)
+        const lastPetAtRef = React.useRef(-Infinity)
+
         const phaseTimer = React.useRef(null)
         const petTimer = React.useRef(null)
         const noticeTimer = React.useRef(null)
-        const outfit = React.useMemo(() => outfitOf(sessionId), [sessionId])
-        const artId = useArtId()
-        const artNode = React.useMemo(() => art(artId), [artId])
+        const depthTimer = React.useRef(null)
 
-        React.useEffect(() => {
-          const previous = wasRunning.current
-          wasRunning.current = running
+        waitingRef.current = waiting
+        phaseRef.current = phase
+        metersRef.current = meters
+
+        const clearPhaseTimer = () => {
           if (phaseTimer.current !== null) {
             clearTimeout(phaseTimer.current)
             phaseTimer.current = null
           }
-          if (running && !previous) {
-            setPhase(PHASE.WAKE)
-            phaseTimer.current = setTimeout(() => {
-              phaseTimer.current = null
-              setPhase(waiting ? PHASE.WAIT : PHASE.WORK)
-            }, WAKE_MS)
-            return
-          }
-          if (running) {
-            setPhase(waiting ? PHASE.WAIT : PHASE.WORK)
-            return
-          }
-          if (previous) {
-            setPhase(PHASE.CHEER)
-            phaseTimer.current = setTimeout(() => {
-              phaseTimer.current = null
-              setPhase(PHASE.SLEEP)
-            }, CHEER_MS)
-          }
-        }, [running, waiting])
-
-        React.useEffect(
-          () => () => {
-            if (phaseTimer.current !== null) clearTimeout(phaseTimer.current)
-            if (petTimer.current !== null) clearTimeout(petTimer.current)
-            if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
-          },
-          [],
-        )
-
-        const pet = () => {
-          setPetting(true)
-          if (petTimer.current !== null) clearTimeout(petTimer.current)
-          petTimer.current = setTimeout(() => {
-            petTimer.current = null
-            setPetting(false)
-          }, PET_MS)
-          audio.unlockAudio()
         }
 
-        const toggleSound = (event) => {
-          event.preventDefault()
-          const next = !muted
-          setMuted(next)
-          audio.rememberSound(next)
-          if (!next) {
-            audio.unlockAudio()
-            audio.chime()
+        const clearDepthTimer = () => {
+          if (depthTimer.current !== null) {
+            clearInterval(depthTimer.current)
+            depthTimer.current = null
           }
-          setNotice(t(next ? 'sound.off' : 'sound.on'))
+        }
+
+        const showNotice = (key, params = null) => {
+          setNotice({ key, params })
           if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
           noticeTimer.current = setTimeout(() => {
             noticeTimer.current = null
@@ -1645,13 +2153,224 @@ window.__ModuleLoader__.load({
           }, NOTICE_MS)
         }
 
+        // Keep mute state synced across tabs and sibling Chan instances.
+        React.useEffect(() => {
+          if (typeof audio.subscribeSound !== 'function') return undefined
+          return audio.subscribeSound((isOff) => setMuted(isOff))
+        }, [])
+
+        // Running & sessionId lifecycle (isolated from waiting flips so CHEER never deadlocks).
+        React.useEffect(() => {
+          if (prevSessionRef.current !== sessionId) {
+            prevSessionRef.current = sessionId
+            clearPhaseTimer()
+            clearDepthTimer()
+            if (petTimer.current !== null) {
+              clearTimeout(petTimer.current)
+              petTimer.current = null
+            }
+            if (noticeTimer.current !== null) {
+              clearTimeout(noticeTimer.current)
+              noticeTimer.current = null
+            }
+            wasRunning.current = running
+            elapsedMsRef.current = 0
+            maxDepthRef.current = 0
+            petComboRef.current = 0
+            setMeters(0)
+            setRecap(false)
+            setCheerBig(false)
+            setPetting(false)
+            setPetTier(1)
+            setNotice(null)
+            setOutfitOverride(readOutfitOverride(sessionId))
+            setTide(tideOf())
+            setPhase(running ? (waitingRef.current ? PHASE.WAIT : PHASE.WORK) : PHASE.SLEEP)
+            return
+          }
+
+          if (wasRunning.current === null) {
+            wasRunning.current = running
+            setPhase(running ? (waitingRef.current ? PHASE.WAIT : PHASE.WORK) : PHASE.SLEEP)
+            return
+          }
+
+          const previous = wasRunning.current
+          wasRunning.current = running
+
+          if (running && !previous) {
+            clearPhaseTimer()
+            elapsedMsRef.current = 0
+            maxDepthRef.current = Math.max(0, maxDepthRef.current)
+            setMeters(0)
+            setRecap(false)
+            setCheerBig(false)
+            setTide(tideOf())
+            setPhase(PHASE.WAKE)
+            phaseTimer.current = setTimeout(() => {
+              phaseTimer.current = null
+              setPhase(waitingRef.current ? PHASE.WAIT : PHASE.WORK)
+            }, WAKE_MS)
+            return
+          }
+
+          if (!running && previous) {
+            clearPhaseTimer()
+            clearDepthTimer()
+            const finishedDepth = metersRef.current
+            const isRecord =
+              finishedDepth >= DEPTH_RECORD_MIN && finishedDepth > maxDepthRef.current
+            if (isRecord) maxDepthRef.current = finishedDepth
+            const isBig = finishedDepth >= DEPTH_DEEP_THRESHOLD
+            setCheerBig(isBig)
+            setRecap(finishedDepth > 0)
+            setTide(tideOf())
+            setPhase(PHASE.CHEER)
+            if (isRecord) {
+              showNotice('depth.record', { meters: finishedDepth })
+            } else if (isBig) {
+              showNotice('depth.surfaced', { meters: finishedDepth })
+            }
+            phaseTimer.current = setTimeout(() => {
+              phaseTimer.current = null
+              setCheerBig(false)
+              setRecap(false)
+              setPhase(PHASE.SLEEP)
+            }, CHEER_MS)
+          }
+        }, [running, sessionId])
+
+        // Waiting flips switch only between WORK and WAIT — never cancelling WAKE or CHEER timers.
+        React.useEffect(() => {
+          if (wasRunning.current !== true) return
+          if (phaseRef.current === PHASE.WORK || phaseRef.current === PHASE.WAIT) {
+            setPhase(waiting ? PHASE.WAIT : PHASE.WORK)
+          }
+        }, [waiting])
+
+        // Depth ticker: 1 m every 2 s (floor), paused during WAIT, capped at 999 m.
+        React.useEffect(() => {
+          clearDepthTimer()
+          if (!running || waiting) return undefined
+          lastTickRef.current = Date.now()
+          depthTimer.current = setInterval(() => {
+            const now = Date.now()
+            elapsedMsRef.current += Math.max(0, now - lastTickRef.current)
+            lastTickRef.current = now
+            const nextMeters = Math.min(DEPTH_MAX_METERS, Math.floor(elapsedMsRef.current / DEPTH_TICK_MS))
+            setMeters(nextMeters)
+            if (nextMeters >= DEPTH_MAX_METERS) clearDepthTimer()
+          }, DEPTH_TICK_MS)
+          return clearDepthTimer
+        }, [running, waiting, sessionId])
+
+        React.useEffect(
+          () => () => {
+            clearPhaseTimer()
+            clearDepthTimer()
+            if (petTimer.current !== null) clearTimeout(petTimer.current)
+            if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
+          },
+          [],
+        )
+
+        const pet = (event) => {
+          if (event && event.shiftKey === true) {
+            event.preventDefault()
+            const nextOverride = nextOutfitOverride(outfitOverride)
+            setOutfitOverride(nextOverride)
+            writeOutfitOverride(sessionId, nextOverride)
+            showNotice('outfit.label', { outfit: t(`outfit.${nextOverride}`) })
+            return
+          }
+
+          const now = Date.now()
+          petComboRef.current = now - lastPetAtRef.current <= PET_COMBO_WINDOW_MS ? petComboRef.current + 1 : 1
+          lastPetAtRef.current = now
+          const tier = petComboRef.current >= 5 ? 3 : petComboRef.current >= 3 ? 2 : 1
+          setPetTier(tier)
+          setPetAlt((prev) => (prev === 'a' ? 'b' : 'a'))
+          setPetting(true)
+
+          const nextTotal = petTotal + 1
+          setPetTotal(nextTotal)
+          writePetCount(nextTotal)
+
+          if (tier === 3 && (notice === null || notice.key !== 'sound.on' && notice.key !== 'sound.off')) {
+            showNotice('pet.tickle')
+          }
+
+          if (petTimer.current !== null) clearTimeout(petTimer.current)
+          petTimer.current = setTimeout(() => {
+            petTimer.current = null
+            setPetting(false)
+            setPetTier(1)
+          }, PET_MS)
+
+          if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+            if (typeof audio.chimeAsync === 'function') audio.chimeAsync('pet')
+            else audio.chime('pet')
+          } else {
+            audio.unlockAudio()
+          }
+        }
+
+        const toggleSound = (event) => {
+          if (event && typeof event.preventDefault === 'function') event.preventDefault()
+          const currentlyOff = audio.soundIsOff()
+          const nextOff = !currentlyOff
+          setMuted(nextOff)
+          audio.rememberSound(nextOff)
+          if (!nextOff) {
+            if (typeof audio.chimeAsync === 'function') audio.chimeAsync('done')
+            else {
+              audio.unlockAudio()
+              audio.chime('done')
+            }
+          }
+          showNotice(nextOff ? 'sound.off' : 'sound.on')
+        }
+
+        const onKeyDown = (event) => {
+          if (event && (event.key === 'm' || event.key === 'M') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            toggleSound(event)
+          }
+        }
+
+        const outfit = React.useMemo(
+          () => resolveOutfit(sessionId, outfitOverride),
+          [sessionId, outfitOverride],
+        )
+        const zone = depthZoneOf(meters)
+        const stall = running && isStallDepth(meters, waiting)
+        const artId = useArtId()
+        const artNode = React.useMemo(() => art(artId), [artId])
+
+        const noticeText = notice === null ? '' : formatMessage(t(notice.key), notice.params)
+        const soundHint = t(muted ? 'sound.hint.off' : 'sound.hint.on')
+        const unreadHint =
+          otherUnread > 0
+            ? formatMessage(t(otherUnread === 1 ? 'unread.one' : 'unread.many'), { count: otherUnread })
+            : ''
+        const tooltip = [t('pet'), soundHint, t('outfit.hint'), unreadHint].filter(Boolean).join(' · ')
+
         return h(
           'div',
           {
             className: 'chan-root',
             'data-phase': phase,
             'data-pet': petting ? 'on' : 'off',
+            'data-pet-alt': petAlt,
+            'data-pet-tier': String(petTier),
             'data-outfit': outfit,
+            'data-zone': zone,
+            'data-tide': tide,
+            'data-sound': muted ? 'off' : 'on',
+            'data-unread': otherUnread > 0 ? 'on' : 'off',
+            'data-bond': petTotal >= PET_BOND_MILESTONE ? 'gold' : 'none',
+            'data-stall': stall ? 'on' : 'off',
+            'data-recap': recap ? 'on' : 'off',
+            'data-cheer': cheerBig ? 'big' : 'normal',
             'data-plugin': 'deepseek-chan',
           },
           h('style', null, CSS),
@@ -1662,13 +2381,18 @@ window.__ModuleLoader__.load({
               type: 'button',
               onClick: pet,
               onContextMenu: toggleSound,
-              'aria-label': t('pet'),
-              title: t('pet'),
+              onKeyDown,
+              'aria-label': tooltip,
+              title: tooltip,
             },
             artNode,
+            h('span', { className: 'chan-sound-dot', 'aria-hidden': 'true' }),
           ),
-          h(DepthGauge, { running }),
-          notice === null ? null : h('span', { className: 'chan-chip' }, notice),
+          h(DepthGauge, {
+            meters,
+            formatDepth: (m) => formatMessage(t('depth.unit'), { meters: m }),
+          }),
+          h('span', { className: 'chan-chip', role: 'status', 'aria-live': 'polite' }, noticeText),
         )
       }
 
@@ -1682,7 +2406,7 @@ window.__ModuleLoader__.load({
       const h = React.createElement
       const art = createArt(h)
       const audio = createChimeController(win)
-      const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio })
+      const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio, win })
 
       return {
         inject: ['slots', 'locale'],
@@ -1690,6 +2414,7 @@ window.__ModuleLoader__.load({
           const t = ctx.locale.bind('deepseek-chan')
           ctx.effect(() => ctx.locale.register('deepseek-chan', 'en', EN))
           ctx.effect(() => ctx.locale.register('deepseek-chan', 'fr', FR))
+          ctx.effect(() => () => audio.dispose())
           const translate = (key) => t(key)
           const subscribe = (callback) => ctx.locale.subscribe(callback)
           const useLocale = () =>

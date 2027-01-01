@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a rendering, animation, state, or sound issue with DeepSeek Chan.
+labels: ["bug"]
+body:
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH version & profile
+      placeholder: "e.g. DSH 0.2.2-rc.3, desktop, dark theme"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Visual / SVG / Outfit
+        - Phase / State transition
+        - Depth gauge
+        - Sound / WebAudio chime
+        - Accessibility / Reduced motion
+        - Build / Install
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened & steps to reproduce
+      description: Include console errors if any.
+    validations:
+      required: true

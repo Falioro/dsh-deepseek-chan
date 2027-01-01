@@ -9,7 +9,7 @@ export function createPlugin(React, win) {
   const h = React.createElement
   const art = createArt(h)
   const audio = createChimeController(win)
-  const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio })
+  const { Chan, ChimeWatcher } = createComponents(React, { CSS, art, audio, win })
 
   return {
     inject: ['slots', 'locale'],
@@ -17,6 +17,7 @@ export function createPlugin(React, win) {
       const t = ctx.locale.bind('deepseek-chan')
       ctx.effect(() => ctx.locale.register('deepseek-chan', 'en', EN))
       ctx.effect(() => ctx.locale.register('deepseek-chan', 'fr', FR))
+      ctx.effect(() => () => audio.dispose())
       const translate = (key) => t(key)
       const subscribe = (callback) => ctx.locale.subscribe(callback)
       const useLocale = () =>

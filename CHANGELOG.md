@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to `@local/deepseek-chan` are documented in this file.
+
+## [1.1.0] - 2027-01-01
+
+### Added
+- Chibi V3 inline-SVG redesign with full outfit palette theming (`navy`, `abyss`, `ice`, `sakura`), tinted outlines (`--chan-ink`), refreshed `icon.svg`, and scoped SVG gradient IDs (`useId` + monotonic counter).
+- Pelagic depth zones (`sunlit` / `twilight` / `midnight` / `abyss`), circadian tide lighting (`dawn` / `day` / `dusk` / `night`), and gentle long-dive stall cue (`>= 150 m`).
+- Organic pure-CSS eye blink during `work`/`wait`, prime-ratio animation loops, and wake whale-spout droplets.
+- Dive recap and big `cheer` celebration with session peak-depth record chip.
+- Gesture wardrobe cycling (`Shift+Click`: `auto -> navy -> abyss -> ice -> sakura -> auto`), pet combos (tiers 1–3 with tickled `> <` reaction and 50-pet golden bow pin), and `completionUnread` background beacon on the neck bow.
+- Typed WebAudio cues (`done`, `deep`, `wait`, `pet`), cross-tab mute sync & cooldown lease, reload gesture-unlock listener, and `audio.dispose()`.
+- Always-mounted `role="status" aria-live="polite"` status chip, keyboard `M` shortcut to toggle sound, subtle sound-armed dot, and semantic Calm Tide `prefers-reduced-motion` parity.
+- Stateful React hook/timer regression tests in `tests/deepseek-chan.test.mjs`, bundler residual-module/duplicate checks, GitHub PR/issue templates, `CONTRIBUTING.md`, and CI hardening (`permissions`, `concurrency`).
+
+### Fixed
+- Permanent `cheer` deadlock when `pendingInteraction` changes during `CHEER_MS`.
+- Async `AudioContext.resume()` race dropping the first confirmation chime; `'closed'` context recovery; cooldown burned on failed chimes.
+- Multi-tab mute desync where right-click could unmute instead of mute.
+- Session-switch state leakage (phantom `cheer` / inherited `DepthGauge`).
+- Unscoped CSS state/outfit selectors, narrow-screen `margin-left: 30px` offset, `DepthGauge` `−0 m` fade-out flash, light-theme tick contrast, missing CSS token fallbacks, and pet sparkle stagger delays.
+- `ChimeWatcher` missing same-tick `1 -> 1` session swaps.
+- Unified skin hex (`#FFE9DC`), removed dead `*_SCALLOPS` constants and unused `defaultCached` branch, and trimmed `.gitignore`.
+- Fixed French plugin metadata (`baleine-maid`) and aligned EN/FR READMEs.
+
+## [1.0.0] - 2026-12-22
+
+### Added
+- Initial modular release under `src/` with zero-dependency `scripts/build-client.mjs`, `node:test` suite, Dependabot, and Ubuntu/Windows CI.
+- Six mood phases (`sleep`, `wake`, `work`, `wait`, `cheer`, `pet`), depth gauge, 4 session-hashed outfits, and opt-in WebAudio turn-end chime.

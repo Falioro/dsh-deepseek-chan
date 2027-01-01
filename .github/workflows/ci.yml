@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: node (${{ matrix.os }} / Node ${{ matrix.node-version }})
@@ -20,11 +27,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Syntax checks
-        run: |
-          node --check index.js
-          node --check client.js
-      - name: Verify generated client.js matches src/*.js
-        run: node scripts/build-client.mjs --check
-      - name: Run unit & bundle tests
-        run: node --test tests/deepseek-chan.test.mjs
+      - name: Run syntax, build, and test checks
+        run: npm run check

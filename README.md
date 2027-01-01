@@ -17,87 +17,95 @@ no canvas, no animation library, and no per-frame JavaScript.
 | State | Trigger | What you see |
 |---|---|---|
 | `sleep` | nothing running | eyes closed, slow breathing, drifting "Zzz", slow tail |
-| `wake` | a turn starts | a small hop, eyes open (0.62 s) |
-| `work` | the turn runs | floating, hair and tail swaying, bubbles and notes rising |
-| `wait` | the turn needs something from you | raised hand, a "?" bubble rocking |
-| `cheer` | the turn just ended | joyful `> <` eyes, laughing mouth, raised arms, sparkles and notes (2.9 s) |
-| `pet` | you click her | happy hop, `^ ^` eyes, `ω` smile, floating hearts and sparkles (0.72 s) |
+| `wake` | a turn starts | a small hop, eyes open, tiny whale-spout droplets (0.62 s) |
+| `work` | the turn runs | floating, blinking naturally, hair and tail swaying, bubbles and notes rising |
+| `wait` | the turn needs something from you | raised hand, a "?" bubble rocking, depth timer paused |
+| `cheer` | the turn just ended | joyful `> <` eyes, laughing mouth, raised arms, sparkles and notes (2.8 s) |
+| `pet` | you click her | happy hop, `^ ^` eyes, `ω` smile, hearts, sparkles, rapid-click combos (0.72 s) |
 
 `wake` chains into `work` or `wait`; `cheer` settles back to `sleep`.
 
 ## Beyond the character
 
-- **Depth gauge** (left of her, during `work` and `wait`): one metre every two
-  seconds, capped at 999 m, with a bar that fills on a 90 m base. It gives a
-  sense of how long the turn has been running.
-- **Per-session outfit**: four fully cohesive palettes (`navy`, `abyss`, `ice`,
-  `sakura`) chosen by a stable hash of the Session id, so two open tabs never
-  look the same. Hair, whale-fin ears, tail, eyes, bows, apron whale mark,
-  effects, and depth gauge all follow `--chan-*` CSS variables. `navy` is
-  deliberately duplicated in `OUTFITS` to stay the majority case: the whale
-  should be blue most of the time.
-- **Click**: happy hop, `^ ^` eyes, `ω` smile, floating hearts and sparkles. No
-  window, no network.
+- **Depth gauge & pelagic zones** (left of her during `work`, `wait`, and `cheer`
+  recap): one metre every two seconds (`Math.floor`, capped at 999 m, paused
+  during `wait`), with a bar filled on a 90 m base. Longer turns shift subtly
+  through `sunlit` → `twilight` → `midnight` → `abyss` bioluminescent lighting,
+  with a soft droplet cue past 150 m without user input and a dive recap / peak
+  record chip when a long turn surfaces.
+- **Per-session outfit & `Shift+click` wardrobe**: four fully cohesive palettes
+  (`navy`, `abyss`, `ice`, `sakura`) chosen by a stable hash of the Session id
+  (`navy` is listed twice at 40 %, so tabs usually differ at a glance while
+  staying mostly blue). Hair, whale-fin ears, tail, eyes, bows, apron whale
+  mark, effects, and depth gauge all follow `--chan-*` CSS variables.
+  **`Shift+click`** cycles the current session's outfit (`auto → navy → abyss →
+  ice → sakura → auto`), saved locally (capped at 50 sessions).
+- **Click combos ("Whale Bond")**: rapid clicking escalates blush and tail speed;
+  5+ rapid clicks trigger a tickled `> <` wiggle and quip. Reaching 50 lifetime
+  pets adds a tiny golden star pin on her bow.
+- **Unread background beacon**: when another session has `completionUnread: true`,
+  a subtle dot pulses on her neck-bow gem and the tooltip reports the count.
+- **Circadian tide halo**: ambient halo subtly warms at dawn/dusk and deepens at
+  night using local time — no background timer required.
 
 ## Built-in notification system
 
-Finishing a turn is announced, so you do not have to watch the window:
+Finishing or waiting turns are announced without watching the window:
 
-- A watcher mounted in `shell.overlay` subscribes to the same
-  `useSessionStatus` snapshot and follows the **number of busy sessions**, not
-  one session. When that number drops, a turn ended — any turn, including one
-  running in a background session whose green badge lights up in the sidebar.
-  The component renders nothing at all.
-- The signal is two soft sine notes (G5 at 784 Hz, then C6 at 1046.5 Hz, 100 ms
-  apart, 20 ms attack, 320 ms decay) at a fixed level. Tuning is one constant,
-  `CHIME_DB` (`-16` dBFS).
-- At most one chime every 1.2 s: two turns finishing together do not ring
-  twice.
-- **Off by default.** To turn it on, or to silence it again, just right-click
-  her: one gesture toggles the sound, and that is the only control. The choice
-  is remembered in `localStorage` under `deepseek-chan.sound`, and a short chip
-  confirms the change. The first click also unlocks the browser's
-  `AudioContext`, which browsers keep suspended until a user gesture.
-- Nothing to install or grant: the sound is synthesized with WebAudio. No
-  system notification, no permission prompt, no network request.
+- A watcher mounted in `shell.overlay` subscribes to `useSessionStatus` using
+  primitive sorted keys of running and waiting session IDs, catching even
+  same-tick `1 → 1` session swaps. The component renders nothing at all.
+- **Typed WebAudio cues** at a fixed ceiling (`CHIME_DB = -16` dBFS):
+  - Turn end (`done`): two soft sine notes (G5 `784 Hz` → C6 `1046.5 Hz`).
+  - Long dive (`deep`, ≥ 60 m): warmer three-note triad (`G5 → B5 → D6`).
+  - Needs input (`wait`): quiet lower double sonar blip (`E4 → G4`).
+  - Pet bubble pop (`pet`): gentle upward sine sweep (`320 → 640 Hz`).
+- Cooldown of **1.2 s** shared across open tabs via `localStorage` so multiple
+  tabs never double-ring, and cooldown only updates when audio actually plays.
+- **Off by default.** Right-click her (or press **`M`** while focused) to
+  toggle sound. Mute state syncs across tabs via `storage` events under
+  `deepseek-chan.sound`, shows a tiny indicator dot when armed, and announces
+  changes via an always-mounted `role="status" aria-live="polite"` chip.
+  First gesture (click, right-click, or keydown after reload) unlocks the
+  browser's `AudioContext` asynchronously.
+- Nothing to install or grant: pure WebAudio, no system notification, no
+  permission prompt, no network request.
 
 ## Where the state comes from
 
-The entry renders in `conversation.composer.dock`, a `session`-scoped slot. The
-slot provides the standard `useSessionStatus` prop, whose snapshot is a
-`Map<SessionId, { running, pendingInteraction, completionUnread }>` (the
-`UiSession` service of `@deepseek-ai/dsh-client-ui-session`). The component
-selects only two booleans — `running` and `pendingInteraction` — so it
-re-renders when one of the two changes, never on every token.
+The entry renders in `conversation.composer.dock`, a `session`-scoped slot. It
+reads `useSessionStatus`, whose snapshot is a
+`Map<SessionId, { running, pendingInteraction, completionUnread }>`. Selectors
+return primitives only (`boolean`, `number`, or sorted ID key strings), so the
+component never re-renders on every token.
 
-When data is missing (unresolved session, empty snapshot), the selectors answer
-`false`: the animation falls back to `sleep` instead of breaking the dock.
+When data is missing (unresolved session, empty snapshot), selectors fall back
+safely (`false`, `0`, or `''`) so the dock never breaks.
 
 ## Implementation notes
 
-- `src/svg.js` + `src/styles.js` compile into one SVG (viewBox 120×120,
+- `src/svg.js` + `src/styles.js` compile into one SVG (`viewBox 120×120`,
   rendered at 96 px) with tinted `--chan-ink` outlines for light and dark
-  themes, driven by `data-phase`, `data-pet`, and `data-outfit` on the
-  container. Every animated `transform` is a `translate`, so nothing depends on
-  `transform-origin` inside the view box.
-- SVG gradient IDs are scoped per mounted `Chan` instance (`React.useId` with a
-  counter fallback) so multiple tabs or panels never collide on outfit colors.
-- All expressions and arm poses are pre-drawn; the phase picks the visible set
-  (eyes: open / closed / `> <` cheer / `^ ^` happy; brows: calm / wait; mouths:
-  smile / sleep / sing / `ω` pet; arms: resting / raised wait / raised cheer).
-- Three `setTimeout` calls (end of `wake`, of `cheer`, of `pet`) plus the
-  sound-chip timer (`NOTICE_MS`) are cleared on teardown; everything else is
-  CSS.
-- `prefers-reduced-motion: reduce` freezes every loop and keeps the current
-  pose.
-- UI labels and sound toggle messages go through `ctx.locale`
-  (`deepseek-chan`), so they follow the active language without a reload.
+  themes, scoped `.chan-root[data-*]` CSS selectors, and fallback values on all
+  `--dsw-alias-*` tokens. Every animated `transform` is a `translate`.
+- SVG gradient IDs are scoped per mounted instance (`React.useId` + monotonic
+  counter) so multiple tabs or React roots never collide on outfit colors.
+- Under `prefers-reduced-motion: reduce` ("Calm Tide"), all animations and
+  transitions stop while one calm static signifier stays visible per state.
+- Timers (`wake`, `cheer`, `pet`, `notice`, and depth tick) are cleared on
+  teardown, and `audio.dispose()` closes the `AudioContext` cleanly on unload.
+- UI labels and status chip messages go through `ctx.locale` (`deepseek-chan`),
+  re-translating live if the language switches mid-toast.
 - The Host half (`index.js`) is empty: the bundle exists so the patch can insert
   the row and the Client is loaded.
 
 ## Install
 
-Install the folder as a bundle, by absolute path:
+Clone the repo and install the folder as a bundle by absolute path:
+
+```bash
+git clone https://github.com/Falioro/dsh-deepseek-chan.git
+```
 
 ```text
 plugin_manager install_bundle  target = <absolute path to this folder>
@@ -116,18 +124,19 @@ plugin_manager set_bundle  target = <bundle id>  enabled = false
   `5` = DeepSeek Chan).
 - **Size**: the SVG `width` / `height` (`96`) in `src/svg.js`.
 - **State durations**: `WAKE_MS`, `CHEER_MS`, `PET_MS`, `NOTICE_MS` in
-  `src/constants.js`; keep the `cheer` duration consistent with the CSS loop.
+  `src/constants.js`; keep durations aligned with `src/styles.js`.
 - **Palette**: the `--chan-*` CSS custom properties in `src/styles.js` (default
   `navy` plus `abyss`, `ice`, and `sakura`).
 - **Copy**: the `EN` / `FR` dictionaries in `src/constants.js`, and plugin
   metadata in `locale/*.json`.
-- **Disable**: `plugin_manager set_bundle` on the bundle.
+- **Disable**: `plugin_manager set_bundle  target = @local/deepseek-chan  enabled = false`.
 
 ## Known pitfall
 
 A `client.js` write that fails at load time can flip the bundle to
 `enabled: false` (the entry then disappears from the slot). Check with
-`plugin_manager list_bundles`, then re-enable with `plugin_manager set_bundle`.
+`plugin_manager list_bundles`, then re-enable with
+`plugin_manager set_bundle target=@local/deepseek-chan enabled=true`.
 
 ## Compatibility
 
@@ -137,13 +146,14 @@ request.
 
 ## Development
 
-Source modules live in `src/` and compile with zero dependencies into the
-classic-script `client.js` bundle expected by DSH:
+Requires Node.js **20+**. Source modules live in `src/` and compile with zero
+dependencies into the classic-script `client.js` bundle expected by DSH:
 
 ```bash
 npm run build        # regenerate client.js from src/*.js
 npm run build:check  # verify client.js is up to date
-npm test             # run node:test suite (unit + VM sandbox)
+npm test             # run node:test suite (unit, audio, lifecycle, VM)
+npm run check        # syntax checks + build:check + npm test
 ```
 
 ## Files
@@ -153,11 +163,17 @@ npm test             # run node:test suite (unit + VM sandbox)
 | `index.js` | empty Host half; exists so the bundle can be patched in |
 | `client.js` | generated classic-script bundle loaded by DSH |
 | `src/*.js` | modular sources (`constants`, `styles`, `svg`, `audio`, `components`, `plugin`) |
-| `scripts/build-client.mjs` | zero-dependency bundler generating `client.js` |
-| `tests/deepseek-chan.test.mjs` | unit, audio, CSS, manifest, and VM sandbox tests |
+| `scripts/build-client.mjs` | zero-dependency bundler with module/duplicate guards |
+| `tests/deepseek-chan.test.mjs` | unit, async audio, stateful lifecycle, CSS, manifest, and VM tests |
 | `cordis.patch.yml` | the insert row |
 | `locale/*.json` | plugin title and description per language |
 | `icon.svg` | plugin icon |
+
+## Future ideas
+
+- Tail cadence tied to a throttled token-rate metric (without per-token re-renders).
+- Outfit variants mapped to workspace or agent preset if exposed by DSH.
+- Optional background-only chime toggle (`document.hidden`).
 
 ## License
 

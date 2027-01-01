@@ -21,12 +21,29 @@ const MODULES = [
   'src/plugin.js',
 ]
 
-function stripModuleSyntax(source) {
+function stripModuleSyntax(source, relPath) {
   // Remove single-line and multi-line ES import declarations.
   let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*\r?\n/gm, '')
   // Replace leading `export ` on declarations (keep the declaration itself).
   out = out.replace(/^export\s+(?=(?:const|let|var|function|class)\b)/gm, '')
-  return out.trim()
+  const trimmed = out.trim()
+  if (/^(?:import|export)\b/m.test(trimmed)) {
+    throw new Error(`Residual ES module syntax in ${relPath} after stripping.`)
+  }
+  return trimmed
+}
+
+function assertNoDuplicateFunctions(sections) {
+  const seen = new Map()
+  for (const { relPath, body } of sections) {
+    for (const match of body.matchAll(/^(?:function|var)\s+([A-Za-z_$][\w$]*)\b/gm)) {
+      const name = match[1]
+      if (seen.has(name)) {
+        throw new Error(`Duplicate top-level declaration '${name}' in ${seen.get(name)} and ${relPath}.`)
+      }
+      seen.set(name, relPath)
+    }
+  }
 }
 
 function indent(block, spaces = 4) {
@@ -38,11 +55,13 @@ function indent(block, spaces = 4) {
 }
 
 export function buildClientSource() {
-  const sections = MODULES.map((relPath) => {
+  const parsed = MODULES.map((relPath) => {
     const raw = fs.readFileSync(path.join(ROOT, relPath), 'utf8').replace(/\r\n/g, '\n')
-    const body = stripModuleSyntax(raw)
-    return `    /* ---- ${relPath} ---- */\n\n${indent(body, 4)}`
+    const body = stripModuleSyntax(raw, relPath)
+    return { relPath, body }
   })
+  assertNoDuplicateFunctions(parsed)
+  const sections = parsed.map(({ relPath, body }) => `    /* ---- ${relPath} ---- */\n\n${indent(body, 4)}`)
 
   return [
     '/**',

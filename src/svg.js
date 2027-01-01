@@ -159,8 +159,6 @@ const HEADDRESS_PLEATS = [
  * palette applies, and what moves. All coordinates live in a 120x120 view box.
  */
 export function createArt(h) {
-  let defaultCached = null
-
   const build = (idPrefix) => {
     const hair = `${idPrefix}-hair`
     const bangs = `${idPrefix}-bangs`
@@ -254,9 +252,9 @@ export function createArt(h) {
           { className: 'chan-tail' },
           h('path', {
             d:
-              'M70 98 C86 112 106 108 110.5 91 C111.8 86 115.6 81.5 118.8 79.2 ' +
-              'C114.6 78.6 110.2 80.4 107.0 83.6 C105.6 79.2 102.2 75.8 98.4 74.2 ' +
-              'C99.6 79.0 101.6 83.2 103.2 87.2 C99.2 98.6 84.5 100.4 74 91.5 Z',
+              'M70 98 C85 111 104 107.5 108.5 91 C109.8 86 113.6 81.8 116.8 79.5 ' +
+              'C112.6 78.9 108.2 80.7 105.0 83.8 C103.6 79.4 100.4 76.0 96.6 74.4 ' +
+              'C97.8 79.2 99.8 83.2 101.4 87.2 C97.4 98.4 83.5 100.2 73.5 91.5 Z',
             fill: `url(#${tail})`,
             className: 'chan-ink',
             strokeWidth: 1.8,
@@ -264,7 +262,7 @@ export function createArt(h) {
             strokeLinecap: 'round',
           }),
           h('path', {
-            d: 'M74 97.8 C85.5 106.5 101.2 105.2 106.4 92',
+            d: 'M74 97.6 C84.5 106.0 99.4 104.8 104.4 92',
             fill: 'none',
             className: 'chan-belly-stroke',
             strokeWidth: 2.1,
@@ -504,6 +502,12 @@ export function createArt(h) {
             strokeWidth: 1.15,
             strokeLinejoin: 'round',
           }),
+          h('circle', {
+            cx: 60,
+            cy: 77.6,
+            r: 2.3,
+            className: 'chan-unread-dot',
+          }),
         ),
 
         // Resting arms (double-stroke outline, cuffs, little hands).
@@ -535,7 +539,7 @@ export function createArt(h) {
               strokeLinecap: 'round',
             }),
             h('circle', { cx: 43.0, cy: 87.8, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.3 }),
-            h('circle', { cx: 44.8, cy: 87.0, r: 4.1, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+            h('circle', { cx: 44.8, cy: 87.0, r: 4.1, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
           ),
           h(
             'g',
@@ -562,7 +566,7 @@ export function createArt(h) {
               strokeLinecap: 'round',
             }),
             h('circle', { cx: 77.0, cy: 87.8, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.3 }),
-            h('circle', { cx: 75.2, cy: 87.0, r: 4.1, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+            h('circle', { cx: 75.2, cy: 87.0, r: 4.1, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
           ),
         ),
 
@@ -616,7 +620,7 @@ export function createArt(h) {
         // Soft rosy blush cheeks with hash marks.
         h(
           'g',
-          { opacity: 0.76 },
+          { className: 'chan-blush' },
           h('ellipse', { cx: 42, cy: 65.2, rx: 5.7, ry: 3.2, fill: '#FFA8B8' }),
           h('ellipse', { cx: 78, cy: 65.2, rx: 5.7, ry: 3.2, fill: '#FFA8B8' }),
           h('path', {
@@ -789,6 +793,14 @@ export function createArt(h) {
             strokeLinejoin: 'round',
           }),
           h('circle', { cx: 0, cy: 0.6, r: 2.4, className: 'chan-bow-dark chan-ink', strokeWidth: 1.4 }),
+          h('path', {
+            className: 'chan-bond-pin',
+            d: star(-1.5, -5.2, 2.8),
+            fill: '#FFD54A',
+            stroke: '#B57B14',
+            strokeWidth: 0.7,
+            strokeLinejoin: 'round',
+          }),
         ),
 
         // Active pose arms drawn above hairfront so gestures pop clearly.
@@ -810,7 +822,7 @@ export function createArt(h) {
             strokeLinecap: 'round',
           }),
           h('circle', { cx: 94.2, cy: 62.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-          h('circle', { cx: 95.8, cy: 58.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+          h('circle', { cx: 95.8, cy: 58.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
         ),
 
         h(
@@ -834,7 +846,7 @@ export function createArt(h) {
               strokeLinecap: 'round',
             }),
             h('circle', { cx: 25.0, cy: 60.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-            h('circle', { cx: 23.2, cy: 56.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+            h('circle', { cx: 23.2, cy: 56.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
           ),
           h(
             'g',
@@ -854,12 +866,29 @@ export function createArt(h) {
               strokeLinecap: 'round',
             }),
             h('circle', { cx: 95.0, cy: 60.4, r: 2.6, fill: '#FFFFFF', className: 'chan-ink', strokeWidth: 1.35 }),
-            h('circle', { cx: 96.8, cy: 56.2, r: 4.3, fill: '#FFE7D9', className: 'chan-ink', strokeWidth: 1.6 }),
+            h('circle', { cx: 96.8, cy: 56.2, r: 4.3, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.6 }),
           ),
         ),
       ),
 
       // Effects, outside the body group so they do not bob with her.
+      h(
+        'g',
+        { className: 'chan-spout' },
+        h('circle', { className: 'chan-spout-drop chan-sd1', cx: 56, cy: 13, r: 1.7 }),
+        h('circle', { className: 'chan-spout-drop chan-sd2', cx: 60.5, cy: 10, r: 2.2 }),
+        h('circle', { className: 'chan-spout-drop chan-sd3', cx: 65, cy: 13.5, r: 1.5 }),
+      ),
+
+      h(
+        'g',
+        { className: 'chan-stall-drop' },
+        h('path', {
+          d: 'M86 30 C84.2 33 84.2 36 86 37.2 C87.8 36 87.8 33 86 30 Z',
+          className: 'chan-bubble',
+        }),
+      ),
+
       h(
         'g',
         { className: 'chan-zzz' },
@@ -970,10 +999,6 @@ export function createArt(h) {
   }
 
   return function art(idPrefix = 'chan') {
-    if (idPrefix === 'chan') {
-      if (defaultCached === null) defaultCached = build('chan')
-      return defaultCached
-    }
     return build(idPrefix)
   }
 }

@@ -2,11 +2,19 @@ export const CSS = `
 .chan-root { position:relative; display:flex; justify-content:center; align-items:flex-end; margin-left:0; padding:2px 0 4px; line-height:0; pointer-events:none; transition:margin-left .28s ease; }
 /* Room for the gauge only while it is shown, so the resting row keeps no hole. */
 .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:30px; }
-.chan-hit { display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
-.chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
+.chan-hit { position:relative; display:block; margin:0; padding:0; border:0; border-radius:12px; background:none; line-height:0; cursor:pointer; pointer-events:auto; }
+.chan-hit:focus-visible { outline:2px solid var(--dsw-alias-brand-primary, #4D6BFE); outline-offset:2px; }
 .chan-art { display:block; overflow:visible; }
 
-/* Palettes: one fully cohesive outfit per session, so two tabs are told apart at a glance. */
+/* Subtle sound-armed indicator dot (hidden when muted so resting silhouette stays pure). */
+.chan-sound-dot {
+  position:absolute; right:3px; bottom:3px; width:6px; height:6px; border-radius:50%;
+  background:var(--chan-bow1); border:1px solid var(--chan-ink);
+  opacity:0; transition:opacity .2s linear; pointer-events:none;
+}
+.chan-root[data-sound="on"] .chan-sound-dot { opacity:0.92; }
+
+/* Palettes: one fully cohesive outfit per session (navy 40%, others 20%). */
 .chan-root {
   --chan-ink:#1C2544;
   --chan-h0:#284685; --chan-h1:#3E6EBE; --chan-h2:#57A2E6; --chan-h3:#8DD8FB;
@@ -16,11 +24,11 @@ export const CSS = `
   --chan-dress0:#1D284B; --chan-dress1:#2F4174; --chan-trim:#DEB872;
   --chan-bow0:#3E8CE2; --chan-bow1:#72C4FA; --chan-bow-dark:#2457A0;
   --chan-eye0:#172B59; --chan-eye1:#3D74D9; --chan-eye2:#A6DFFF;
-  --chan-mark:#2E5BC8; --chan-frill-shade:#CDDDF2; --chan-glow:#4D7BFF;
+  --chan-mark:#2E5BC8; --chan-frill-shade:#CDDDF2; --chan-glow:#4D7BFF; --chan-glow-op:0.18;
   --chan-z:#7FA3F5; --chan-note:#4D82EB;
   --chan-bubble-stroke:#8BB8FA; --chan-bubble-fill:#FFFFFF;
 }
-[data-outfit="abyss"] {
+.chan-root[data-outfit="abyss"] {
   --chan-ink:#122932;
   --chan-h0:#16404D; --chan-h1:#216E80; --chan-h2:#36A8B8; --chan-h3:#96EEEC;
   --chan-h-hi:#8EE8EE;
@@ -33,7 +41,7 @@ export const CSS = `
   --chan-z:#5CC4CE; --chan-note:#2FA2B2;
   --chan-bubble-stroke:#7EDEE3;
 }
-[data-outfit="ice"] {
+.chan-root[data-outfit="ice"] {
   --chan-ink:#243854;
   --chan-h0:#3D628C; --chan-h1:#6495C7; --chan-h2:#98C6EB; --chan-h3:#E3F4FF;
   --chan-h-hi:#D8EEFF;
@@ -46,7 +54,7 @@ export const CSS = `
   --chan-z:#87B9EC; --chan-note:#5D98D4;
   --chan-bubble-stroke:#A7D5FA;
 }
-[data-outfit="sakura"] {
+.chan-root[data-outfit="sakura"] {
   --chan-ink:#381F36;
   --chan-h0:#5C2F57; --chan-h1:#904D7D; --chan-h2:#CC7FA7; --chan-h3:#FFD8E8;
   --chan-h-hi:#FCC6DE;
@@ -59,6 +67,19 @@ export const CSS = `
   --chan-z:#D487B2; --chan-note:#C45D91;
   --chan-bubble-stroke:#F2A8C9;
 }
+
+/* Circadian tide lighting: gentle ambient halo tint without timers. */
+.chan-root[data-tide="dawn"] { --chan-glow:#F5B39A; --chan-glow-op:0.19; }
+.chan-root[data-tide="dusk"] { --chan-glow:#E89DB0; --chan-glow-op:0.2; }
+.chan-root[data-tide="night"] { --chan-glow-op:0.22; }
+
+/* Pelagic depth zones: subtle bioluminescent progression on longer turns. */
+.chan-root[data-zone="twilight"] { --chan-glow-op:0.24; }
+.chan-root[data-zone="midnight"] { --chan-glow-op:0.29; }
+.chan-root[data-zone="abyss"] { --chan-glow-op:0.34; }
+.chan-root[data-zone="midnight"] .chan-bubble,
+.chan-root[data-zone="abyss"] .chan-bubble { stroke-width:1.45; }
+.chan-root[data-zone="abyss"] .chan-depth-track { box-shadow:0 0 8px var(--chan-glow); }
 
 .chan-ink { stroke:var(--chan-ink); }
 .chan-ink-fill { fill:var(--chan-ink); }
@@ -87,44 +108,65 @@ export const CSS = `
 .chan-mark { fill:var(--chan-mark); stroke:var(--chan-mark); }
 .chan-frill-shade { fill:var(--chan-frill-shade); }
 .chan-glow-stop { stop-color:var(--chan-glow); }
+.chan-glow-center { stop-opacity:var(--chan-glow-op); }
 
-/* Depth gauge, tucked against her left side while the turn dives. */
+/* Ambient detail pins (hidden unless their data flag is active). */
+.chan-unread-dot { fill:var(--chan-bow1); opacity:0; pointer-events:none; transition:opacity .2s linear; }
+.chan-root[data-unread="on"] .chan-unread-dot { opacity:0.9; animation:chan-pulse 2.2s ease-in-out infinite; }
+.chan-bond-pin { opacity:0; transition:opacity .25s linear; }
+.chan-root[data-bond="gold"] .chan-bond-pin { opacity:1; }
+.chan-stall-drop { opacity:0; transition:opacity .3s linear; }
+.chan-root[data-stall="on"] .chan-stall-drop { opacity:1; animation:chan-stall 2.8s ease-in-out infinite; }
+.chan-root[data-stall="on"] .chan-depth-track { animation:chan-stall-glow 2.8s ease-in-out infinite; }
+
+/* Blush intensity increases on rapid pet combos. */
+.chan-blush { opacity:0.76; transition:opacity .18s linear; }
+.chan-root[data-pet-tier="2"] .chan-blush,
+.chan-root[data-pet-tier="3"] .chan-blush { opacity:0.96; }
+
+/* Depth gauge: anchored to the character center so both shrink-wrapped and full-width docks work. */
 .chan-depth {
-  position:absolute; right:calc(100% + 7px); bottom:12px;
+  position:absolute; right:calc(50% + 55px); bottom:12px;
   display:flex; flex-direction:row-reverse; align-items:flex-end; gap:7px;
   opacity:0; transition:opacity .3s linear; pointer-events:none;
 }
-[data-phase="work"] .chan-depth,
-[data-phase="wait"] .chan-depth { opacity:1; }
+.chan-root[data-phase="work"] .chan-depth,
+.chan-root[data-phase="wait"] .chan-depth,
+.chan-root[data-phase="cheer"][data-recap="on"] .chan-depth { opacity:1; }
 .chan-depth-track {
   position:relative; width:5px; height:52px; border-radius:3px; overflow:hidden;
-  background:var(--dsw-alias-bg-layer-2);
-  border:1px solid var(--dsw-alias-border-l1);
+  background:var(--dsw-alias-bg-layer-2, rgba(128,128,128,.16));
+  border:1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28));
 }
 .chan-depth-fill {
   position:absolute; left:0; right:0; bottom:0;
   background:linear-gradient(to top, var(--chan-bow0), var(--chan-h3));
   transition:height .9s linear;
 }
-.chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:rgba(255,255,255,.28); }
+.chan-depth-tick { position:absolute; left:-1px; right:-1px; height:1px; background:var(--dsw-alias-border-l1, rgba(128,128,128,.35)); }
 .chan-depth-text {
-  font:600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color:var(--dsw-alias-label-secondary); padding-bottom:1px; white-space:nowrap;
+  font:600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color:var(--dsw-alias-label-secondary, #8E96B0); padding-bottom:1px; white-space:nowrap;
 }
 
-/* Small notice chip, to the right of the character so the dock never reflows. */
+/* Status chip (always mounted for aria-live="polite"; collapses when empty). */
 .chan-chip {
-  position:absolute; left:calc(50% + 52px); bottom:18px; max-width:min(200px, 40vw);
+  position:absolute; left:calc(50% + 52px); bottom:18px; max-width:min(190px, 38vw);
   padding:3px 9px; border-radius:999px;
   font:500 11px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
-  color:var(--dsw-alias-label-secondary);
-  background:var(--dsw-alias-bg-layer-2);
-  border:1px solid var(--dsw-alias-border-l1);
+  color:var(--dsw-alias-label-secondary, #8E96B0);
+  background:var(--dsw-alias-bg-layer-2, rgba(32,36,52,.9));
+  border:1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28));
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   animation:chan-fade-in .18s ease-out both;
 }
+.chan-chip:empty { display:none; }
 
-@media (max-width: 520px) { .chan-depth { display:none; } }
+@media (max-width: 520px) {
+  .chan-depth { display:none; }
+  .chan-root[data-phase="work"], .chan-root[data-phase="wait"] { margin-left:0; }
+  .chan-chip { left:50%; bottom:calc(100% + 2px); transform:translateX(-50%); max-width:min(210px, 85vw); }
+}
 
 /* Faces: every expression is drawn, the phase picks which one is visible. */
 .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
@@ -132,87 +174,112 @@ export const CSS = `
 .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet {
   opacity:0; transition:opacity .16s linear;
 }
-[data-phase="sleep"] .chan-eyes-closed,
-[data-phase="wake"] .chan-eyes-open,
-[data-phase="work"] .chan-eyes-open,
-[data-phase="wait"] .chan-eyes-open,
-[data-phase="cheer"] .chan-eyes-cheer { opacity:1; }
-[data-phase="wake"] .chan-brows-calm,
-[data-phase="work"] .chan-brows-calm,
-[data-phase="wait"] .chan-brows-wait { opacity:1; }
-[data-phase="sleep"] .chan-mouth-sleep,
-[data-phase="wake"] .chan-mouth-smile,
-[data-phase="work"] .chan-mouth-smile,
-[data-phase="wait"] .chan-mouth-smile,
-[data-phase="cheer"] .chan-mouth-sing { opacity:1; }
-[data-pet="on"] .chan-eyes-open,
-[data-pet="on"] .chan-eyes-closed,
-[data-pet="on"] .chan-eyes-cheer,
-[data-pet="on"] .chan-brows-calm,
-[data-pet="on"] .chan-brows-wait,
-[data-pet="on"] .chan-mouth-smile,
-[data-pet="on"] .chan-mouth-sleep,
-[data-pet="on"] .chan-mouth-sing { opacity:0; }
-[data-pet="on"] .chan-eyes-happy,
-[data-pet="on"] .chan-mouth-pet { opacity:1; }
+.chan-root[data-phase="sleep"] .chan-eyes-closed,
+.chan-root[data-phase="wake"] .chan-eyes-open,
+.chan-root[data-phase="work"] .chan-eyes-open,
+.chan-root[data-phase="wait"] .chan-eyes-open,
+.chan-root[data-phase="cheer"] .chan-eyes-cheer { opacity:1; }
+.chan-root[data-phase="wake"] .chan-brows-calm,
+.chan-root[data-phase="work"] .chan-brows-calm,
+.chan-root[data-phase="wait"] .chan-brows-wait { opacity:1; }
+.chan-root[data-phase="sleep"] .chan-mouth-sleep,
+.chan-root[data-phase="wake"] .chan-mouth-smile,
+.chan-root[data-phase="work"] .chan-mouth-smile,
+.chan-root[data-phase="wait"] .chan-mouth-smile,
+.chan-root[data-phase="cheer"] .chan-mouth-sing { opacity:1; }
 
-/* Body motion, one pose per phase. */
-[data-phase="sleep"] .chan-body { animation:chan-breathe 3.6s ease-in-out infinite; }
-[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
-[data-phase="work"] .chan-body { animation:chan-float 2.8s ease-in-out infinite; }
-[data-phase="wait"] .chan-body { animation:chan-bob .9s ease-in-out infinite; }
-[data-phase="cheer"] .chan-body { animation:chan-bob .55s ease-in-out infinite; }
-[data-pet="on"] .chan-body { animation:chan-pop .68s cubic-bezier(.3,.1,.3,1); }
+/* Organic pure-CSS eye blink during work/wait (paused when petting). */
+.chan-root[data-phase="work"][data-pet="off"] .chan-eyes-open,
+.chan-root[data-phase="wait"][data-pet="off"] .chan-eyes-open { animation:chan-blink-open 7.3s steps(1, end) infinite; }
+.chan-root[data-phase="work"][data-pet="off"] .chan-eyes-closed,
+.chan-root[data-phase="wait"][data-pet="off"] .chan-eyes-closed { animation:chan-blink-closed 7.3s steps(1, end) infinite; }
+
+.chan-root[data-pet="on"] .chan-eyes-open,
+.chan-root[data-pet="on"] .chan-eyes-closed,
+.chan-root[data-pet="on"] .chan-eyes-cheer,
+.chan-root[data-pet="on"] .chan-brows-calm,
+.chan-root[data-pet="on"] .chan-brows-wait,
+.chan-root[data-pet="on"] .chan-mouth-smile,
+.chan-root[data-pet="on"] .chan-mouth-sleep,
+.chan-root[data-pet="on"] .chan-mouth-sing { opacity:0; animation:none; }
+.chan-root[data-pet="on"] .chan-eyes-happy,
+.chan-root[data-pet="on"] .chan-mouth-pet { opacity:1; }
+/* Tickled tier (5+ rapid clicks): > < eyes! */
+.chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-happy { opacity:0; }
+.chan-root[data-pet="on"][data-pet-tier="3"] .chan-eyes-cheer { opacity:1; }
+
+/* Body motion, prime-ratio durations so loops rarely sync robotically. */
+.chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
+.chan-root[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
+.chan-root[data-phase="work"] .chan-body { animation:chan-float 3.1s ease-in-out infinite; }
+.chan-root[data-phase="wait"] .chan-body { animation:chan-bob .9s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-body { animation:chan-bob .56s ease-in-out infinite; }
+.chan-root[data-phase="cheer"][data-cheer="big"] .chan-body { animation:chan-bob .4s ease-in-out infinite; }
+.chan-root[data-pet="on"][data-pet-alt="a"] .chan-body { animation:chan-pop-a .72s cubic-bezier(.3,.1,.3,1); }
+.chan-root[data-pet="on"][data-pet-alt="b"] .chan-body { animation:chan-pop-b .72s cubic-bezier(.3,.1,.3,1); }
+.chan-root[data-pet="on"][data-pet-tier="3"][data-pet-alt="a"] .chan-body { animation:chan-wiggle-a .72s ease-in-out; }
+.chan-root[data-pet="on"][data-pet-tier="3"][data-pet-alt="b"] .chan-body { animation:chan-wiggle-b .72s ease-in-out; }
 
 /* Fin tail and hair follow the mood. */
-[data-phase="sleep"] .chan-tail { animation:chan-tail 4.4s ease-in-out infinite; }
-[data-phase="work"] .chan-tail { animation:chan-tail 1.15s ease-in-out infinite; }
-[data-phase="wait"] .chan-tail { animation:chan-tail 2.1s ease-in-out infinite; }
-[data-phase="cheer"] .chan-tail { animation:chan-tail .7s ease-in-out infinite; }
-[data-phase="work"] .chan-hairback { animation:chan-sway 4.6s ease-in-out infinite; }
-[data-phase="cheer"] .chan-hairback { animation:chan-sway 1.6s ease-in-out infinite; }
+.chan-root[data-phase="sleep"] .chan-tail { animation:chan-tail 5.3s ease-in-out infinite; }
+.chan-root[data-phase="work"] .chan-tail { animation:chan-tail 1.3s ease-in-out infinite; }
+.chan-root[data-phase="wait"] .chan-tail { animation:chan-tail 2.1s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-tail { animation:chan-tail .7s ease-in-out infinite; }
+.chan-root[data-phase="cheer"][data-cheer="big"] .chan-tail,
+.chan-root[data-pet="on"][data-pet-tier="2"] .chan-tail,
+.chan-root[data-pet="on"][data-pet-tier="3"] .chan-tail { animation:chan-tail .45s ease-in-out infinite; }
+.chan-root[data-phase="work"] .chan-hairback { animation:chan-sway 4.7s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-hairback { animation:chan-sway 1.4s ease-in-out infinite; }
 
 /* Effects: each group belongs to a phase. */
 .chan-z { fill:none; stroke:var(--chan-z); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
 .chan-bubble { fill:var(--chan-bubble-fill); fill-opacity:.48; stroke:var(--chan-bubble-stroke); stroke-width:1.25; }
+.chan-spout-drop { fill:var(--chan-bubble-fill); fill-opacity:.65; stroke:var(--chan-bubble-stroke); stroke-width:1; }
 .chan-note-fill { fill:var(--chan-note); }
 .chan-note-stroke { fill:none; stroke:var(--chan-note); stroke-width:1.7; stroke-linecap:round; }
-.chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts { opacity:0; transition:opacity .2s linear; }
-[data-phase="sleep"] .chan-zzz { opacity:1; }
-[data-phase="sleep"] .chan-z { animation:chan-drift 2.8s ease-in-out infinite; }
-[data-phase="sleep"] .chan-z2 { animation-delay:.9s; }
-[data-phase="sleep"] .chan-z3 { animation-delay:1.8s; }
-[data-phase="work"] .chan-bubbles { opacity:1; }
-[data-phase="work"] .chan-bubble { animation:chan-rise 2.6s ease-in-out infinite; }
-[data-phase="work"] .chan-b2 { animation-delay:.75s; }
-[data-phase="work"] .chan-b3 { animation-delay:1.5s; }
-[data-phase="work"] .chan-notes,
-[data-phase="cheer"] .chan-notes { opacity:1; }
-[data-phase="work"] .chan-note,
-[data-phase="cheer"] .chan-note { animation:chan-note 2.4s ease-in-out infinite; }
-[data-phase="work"] .chan-note-b,
-[data-phase="cheer"] .chan-note-b { animation-delay:.85s; }
-[data-phase="wait"] .chan-q { opacity:1; animation:chan-q 1.5s ease-in-out infinite; }
-[data-phase="cheer"] .chan-sparkles,
-[data-pet="on"] .chan-sparkles { opacity:1; }
-[data-phase="cheer"] .chan-sparkle,
-[data-pet="on"] .chan-sparkle { animation:chan-sparkle 1.25s ease-in-out infinite; }
-[data-phase="cheer"] .chan-sparkle-b { animation-delay:.3s; }
-[data-phase="cheer"] .chan-sparkle-c { animation-delay:.6s; }
-[data-phase="cheer"] .chan-sparkle-d { animation-delay:.9s; }
-[data-pet="on"] .chan-hearts { opacity:1; }
-[data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
-[data-pet="on"] .chan-heart-b { animation-delay:.16s; }
+.chan-spout, .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts { opacity:0; transition:opacity .2s linear; }
+.chan-root[data-phase="wake"] .chan-spout { opacity:1; }
+.chan-root[data-phase="wake"] .chan-spout-drop { animation:chan-spout .62s ease-out both; }
+.chan-root[data-phase="wake"] .chan-sd2 { animation-delay:.06s; }
+.chan-root[data-phase="wake"] .chan-sd3 { animation-delay:.12s; }
+.chan-root[data-phase="sleep"] .chan-zzz { opacity:1; }
+.chan-root[data-phase="sleep"] .chan-z { animation:chan-drift 2.9s ease-in-out infinite; }
+.chan-root[data-phase="sleep"] .chan-z2 { animation-delay:.95s; }
+.chan-root[data-phase="sleep"] .chan-z3 { animation-delay:1.9s; }
+.chan-root[data-phase="work"] .chan-bubbles { opacity:1; }
+.chan-root[data-phase="work"] .chan-bubble { animation:chan-rise 2.9s ease-in-out infinite; }
+.chan-root[data-phase="work"] .chan-b2 { animation-delay:.85s; }
+.chan-root[data-phase="work"] .chan-b3 { animation-delay:1.7s; }
+.chan-root[data-phase="work"] .chan-notes,
+.chan-root[data-phase="cheer"] .chan-notes { opacity:1; }
+.chan-root[data-phase="work"] .chan-note,
+.chan-root[data-phase="cheer"] .chan-note { animation:chan-note 3.7s ease-in-out infinite; }
+.chan-root[data-phase="work"] .chan-note-b,
+.chan-root[data-phase="cheer"] .chan-note-b { animation-delay:1.25s; }
+.chan-root[data-phase="wait"] .chan-q { opacity:1; animation:chan-q 1.5s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-sparkles,
+.chan-root[data-pet="on"] .chan-sparkles { opacity:1; }
+.chan-root[data-phase="cheer"] .chan-sparkle,
+.chan-root[data-pet="on"] .chan-sparkle { animation:chan-sparkle 1.25s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-sparkle-b,
+.chan-root[data-pet="on"] .chan-sparkle-b { animation-delay:.3s; }
+.chan-root[data-phase="cheer"] .chan-sparkle-c,
+.chan-root[data-pet="on"] .chan-sparkle-c { animation-delay:.6s; }
+.chan-root[data-phase="cheer"] .chan-sparkle-d,
+.chan-root[data-pet="on"] .chan-sparkle-d { animation-delay:.9s; }
+.chan-root[data-pet="on"] .chan-hearts { opacity:1; }
+.chan-root[data-pet="on"] .chan-heart { animation:chan-heart .72s ease-out infinite; }
+.chan-root[data-pet="on"] .chan-heart-b { animation-delay:.16s; }
 
 /* Hands: resting in sleep/wake/work, raised arm in wait, raised cheering arms in cheer. */
 .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up { transition:opacity .18s linear; }
 .chan-arms-cheer, .chan-hand-up { opacity:0; }
-[data-phase="wait"] .chan-arm-r { opacity:0; }
-[data-phase="wait"] .chan-hand-up { opacity:1; }
-[data-phase="cheer"] .chan-arms-rest { opacity:0; }
-[data-phase="cheer"] .chan-arms-cheer { opacity:1; }
-[data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
-[data-phase="cheer"] .chan-hand-r { animation:chan-clap-r .56s ease-in-out infinite; }
+.chan-root[data-phase="wait"] .chan-arm-r { opacity:0; }
+.chan-root[data-phase="wait"] .chan-hand-up { opacity:1; }
+.chan-root[data-phase="cheer"] .chan-arms-rest { opacity:0; }
+.chan-root[data-phase="cheer"] .chan-arms-cheer { opacity:1; }
+.chan-root[data-phase="cheer"] .chan-hand-l { animation:chan-clap-l .56s ease-in-out infinite; }
+.chan-root[data-phase="cheer"] .chan-hand-r { animation:chan-clap-r .56s ease-in-out infinite; }
 
 @keyframes chan-breathe {
   0%, 100% { transform:translateY(0); }
@@ -232,13 +299,33 @@ export const CSS = `
   0%, 100% { transform:translateY(0); }
   50%      { transform:translateY(-1.5px); }
 }
-@keyframes chan-pop {
+@keyframes chan-pop-a {
   0%   { transform:translateY(0); }
   22%  { transform:translateY(-7px); }
   44%  { transform:translateY(0); }
   62%  { transform:translateY(-2.6px); }
   82%  { transform:translateY(0); }
   100% { transform:translateY(0); }
+}
+@keyframes chan-pop-b {
+  0%   { transform:translateY(0); }
+  22%  { transform:translateY(-7px); }
+  44%  { transform:translateY(0); }
+  62%  { transform:translateY(-2.6px); }
+  82%  { transform:translateY(0); }
+  100% { transform:translateY(0); }
+}
+@keyframes chan-wiggle-a {
+  0%, 100% { transform:translate(0, 0); }
+  20%      { transform:translate(-2px, -4px); }
+  45%      { transform:translate(2px, -2px); }
+  70%      { transform:translate(-1.5px, -1px); }
+}
+@keyframes chan-wiggle-b {
+  0%, 100% { transform:translate(0, 0); }
+  20%      { transform:translate(-2px, -4px); }
+  45%      { transform:translate(2px, -2px); }
+  70%      { transform:translate(-1.5px, -1px); }
 }
 @keyframes chan-sway {
   0%, 100% { transform:translateX(0); }
@@ -247,6 +334,11 @@ export const CSS = `
 @keyframes chan-tail {
   0%, 100% { transform:translateX(0); }
   50%      { transform:translateX(2.4px); }
+}
+@keyframes chan-spout {
+  0%   { opacity:0; transform:translateY(4px); }
+  30%  { opacity:1; transform:translateY(-3px); }
+  100% { opacity:0; transform:translateY(-10px); }
 }
 @keyframes chan-drift {
   0%   { opacity:0; transform:translate(0, 5px); }
@@ -287,15 +379,50 @@ export const CSS = `
   0%, 100%   { transform:translate(0, 0); }
   45%, 55%   { transform:translate(-2.2px, -3.2px); }
 }
+@keyframes chan-blink-open {
+  0%, 94%   { opacity:1; }
+  95%, 97%  { opacity:0; }
+  98%, 100% { opacity:1; }
+}
+@keyframes chan-blink-closed {
+  0%, 94%   { opacity:0; }
+  95%, 97%  { opacity:1; }
+  98%, 100% { opacity:0; }
+}
+@keyframes chan-pulse {
+  0%, 100% { opacity:0.35; }
+  50%      { opacity:0.95; }
+}
+@keyframes chan-stall {
+  0%, 100% { opacity:0.55; transform:translateY(0); }
+  50%      { opacity:0.95; transform:translateY(1.8px); }
+}
+@keyframes chan-stall-glow {
+  0%, 100% { opacity:0.8; }
+  50%      { opacity:1; }
+}
 @keyframes chan-fade-in {
   from { opacity:0; transform:translateY(2px); }
   to   { opacity:1; transform:translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
+  .chan-eyes-open, .chan-eyes-closed, .chan-eyes-cheer, .chan-eyes-happy,
+  .chan-brows-calm, .chan-brows-wait,
+  .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet,
+  .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
+  .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
+  .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
   .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
   .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
-  .chan-depth-fill { animation:none; transition:none; }
-  .chan-bubble, .chan-note, .chan-sparkle, .chan-heart { opacity:0; }
+  .chan-depth-fill { animation:none !important; transition:none !important; }
+  /* Calm Tide parity: keep one static signifier visible per active state. */
+  .chan-z2, .chan-z3, .chan-b1, .chan-b3, .chan-note,
+  .chan-sparkle-a, .chan-sparkle-c, .chan-sparkle-d, .chan-heart-b, .chan-spout { opacity:0 !important; }
+  .chan-root[data-phase="sleep"] .chan-z1,
+  .chan-root[data-phase="work"] .chan-b2,
+  .chan-root[data-phase="cheer"] .chan-sparkle-b,
+  .chan-root[data-pet="on"] .chan-heart-a { opacity:0.85 !important; }
 }
 `

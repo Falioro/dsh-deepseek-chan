@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a new outfit, animation, audio cue, or interaction.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea & motivation
+      description: Describe the feature and how it fits the lightweight client-only SVG/CSS design.
+    validations:
+      required: true
