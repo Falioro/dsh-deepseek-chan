@@ -20,8 +20,8 @@ no canvas, no animation library, and no per-frame JavaScript.
 | `wake` | a turn starts | a small hop, eyes open (0.62 s) |
 | `work` | the turn runs | floating, hair and tail swaying, bubbles and notes rising |
 | `wait` | the turn needs something from you | raised hand, a "?" bubble rocking |
-| `cheer` | the turn just ended | singing, hands clapping, sparks (2.9 s) |
-| `pet` | you click her | happy hop, laughing eyes, a whale line |
+| `cheer` | the turn just ended | joyful `> <` eyes, laughing mouth, raised arms, sparkles and notes (2.9 s) |
+| `pet` | you click her | happy hop, `^ ^` eyes, `ω` smile, floating hearts and sparkles (0.72 s) |
 
 `wake` chains into `work` or `wait`; `cheer` settles back to `sleep`.
 
@@ -30,11 +30,14 @@ no canvas, no animation library, and no per-frame JavaScript.
 - **Depth gauge** (left of her, during `work` and `wait`): one metre every two
   seconds, capped at 999 m, with a bar that fills on a 90 m base. It gives a
   sense of how long the turn has been running.
-- **Per-session outfit**: four palettes (`navy`, `abyss`, `ice`, `sakura`)
-  chosen by a stable hash of the Session id, so two open tabs never look the
-  same. `navy` is deliberately duplicated in `OUTFITS` to stay the majority
-  case: the whale should be blue most of the time.
-- **Click**: a small hop and laughing eyes. No window, no network.
+- **Per-session outfit**: four fully cohesive palettes (`navy`, `abyss`, `ice`,
+  `sakura`) chosen by a stable hash of the Session id, so two open tabs never
+  look the same. Hair, whale-fin ears, tail, eyes, bows, apron whale mark,
+  effects, and depth gauge all follow `--chan-*` CSS variables. `navy` is
+  deliberately duplicated in `OUTFITS` to stay the majority case: the whale
+  should be blue most of the time.
+- **Click**: happy hop, `^ ^` eyes, `ω` smile, floating hearts and sparkles. No
+  window, no network.
 
 ## Built-in notification system
 
@@ -72,20 +75,23 @@ When data is missing (unresolved session, empty snapshot), the selectors answer
 
 ## Implementation notes
 
-- `client.js` is one SVG (viewBox 120×120, rendered at 96 px) plus a stylesheet
-  driven by `data-phase` and `data-pet` on the container. Every animated
-  `transform` is a `translate`, so nothing depends on `transform-origin` inside
-  the view box.
-- All expressions are pre-drawn; the phase picks the visible set (eyes open /
-  closed / laughing, mouth calm / singing).
-- The raised hand of `wait` is a second pre-drawn arm shown in place of the
-  resting one, so no shoulder rotation has to be recomputed.
-- Three `setTimeout` calls (end of `wake`, of `cheer`, of `pet`) are cleared on
-  teardown; everything else is CSS.
+- `src/svg.js` + `src/styles.js` compile into one SVG (viewBox 120×120,
+  rendered at 96 px) with tinted `--chan-ink` outlines for light and dark
+  themes, driven by `data-phase`, `data-pet`, and `data-outfit` on the
+  container. Every animated `transform` is a `translate`, so nothing depends on
+  `transform-origin` inside the view box.
+- SVG gradient IDs are scoped per mounted `Chan` instance (`React.useId` with a
+  counter fallback) so multiple tabs or panels never collide on outfit colors.
+- All expressions and arm poses are pre-drawn; the phase picks the visible set
+  (eyes: open / closed / `> <` cheer / `^ ^` happy; brows: calm / wait; mouths:
+  smile / sleep / sing / `ω` pet; arms: resting / raised wait / raised cheer).
+- Three `setTimeout` calls (end of `wake`, of `cheer`, of `pet`) plus the
+  sound-chip timer (`NOTICE_MS`) are cleared on teardown; everything else is
+  CSS.
 - `prefers-reduced-motion: reduce` freezes every loop and keeps the current
   pose.
-- Pet phrases go through `ctx.locale` (`locale.deepseek-chan`), so they follow
-  the active language without a reload.
+- UI labels and sound toggle messages go through `ctx.locale`
+  (`deepseek-chan`), so they follow the active language without a reload.
 - The Host half (`index.js`) is empty: the bundle exists so the patch can insert
   the row and the Client is loaded.
 
@@ -106,14 +112,15 @@ plugin_manager set_bundle  target = <bundle id>  enabled = false
 
 ## Settings
 
-- **Position**: `order` in `client.js` (`0` = activity, `1` = usage,
+- **Position**: `order` in `src/plugin.js` (`0` = activity, `1` = usage,
   `5` = DeepSeek Chan).
-- **Size**: the SVG `width` / `height` (96).
-- **State durations**: `WAKE_MS`, `CHEER_MS`, `PET_MS`, `CHIP_MS` at the top of
-  the component; keep the `cheer` duration consistent with the CSS loop.
-- **Palette**: the `chan-hair`, `chan-dress`, `chan-fin`, `chan-fluke`,
-  `chan-eye` gradients in the `<defs>`.
-- **Phrases**: the `EN` / `FR` dictionaries in `client.js`.
+- **Size**: the SVG `width` / `height` (`96`) in `src/svg.js`.
+- **State durations**: `WAKE_MS`, `CHEER_MS`, `PET_MS`, `NOTICE_MS` in
+  `src/constants.js`; keep the `cheer` duration consistent with the CSS loop.
+- **Palette**: the `--chan-*` CSS custom properties in `src/styles.js` (default
+  `navy` plus `abyss`, `ice`, and `sakura`).
+- **Copy**: the `EN` / `FR` dictionaries in `src/constants.js`, and plugin
+  metadata in `locale/*.json`.
 - **Disable**: `plugin_manager set_bundle` on the bundle.
 
 ## Known pitfall
@@ -149,7 +156,7 @@ npm test             # run node:test suite (unit + VM sandbox)
 | `scripts/build-client.mjs` | zero-dependency bundler generating `client.js` |
 | `tests/deepseek-chan.test.mjs` | unit, audio, CSS, manifest, and VM sandbox tests |
 | `cordis.patch.yml` | the insert row |
-| `locale/*.json` | pet phrases per language |
+| `locale/*.json` | plugin title and description per language |
 | `icon.svg` | plugin icon |
 
 ## License
