@@ -3,10 +3,13 @@ import {
   DEPTH_DEEP_THRESHOLD,
   DEPTH_MAX_METERS,
   DEPTH_RECORD_MIN,
+  DEPTH_RICE_REFILL_STEP,
   DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
   EAT_MS,
   EN,
+  FAT_BURP_PETS,
+  FAT_MS,
   NOTICE_MS,
   OUTFIT_STORAGE_KEY,
   OUTFIT_STORAGE_LIMIT,
@@ -15,6 +18,7 @@ import {
   PET_MS,
   PET_STORAGE_KEY,
   PHASE,
+  RICE_FAT_COUNT,
   WAKE_MS,
   depthFillPercent,
   depthZoneOf,
@@ -197,6 +201,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const [recap, setRecap] = React.useState(false)
     const [cheerBig, setCheerBig] = React.useState(false)
     const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
+    const [fat, setFat] = React.useState(false)
+    const [bowlsFed, setBowlsFed] = React.useState(0)
     const [tide, setTide] = React.useState(() => tideOf())
 
     const wasRunning = React.useRef(null)
@@ -209,16 +215,44 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const lastTickRef = React.useRef(0)
     const petComboRef = React.useRef(0)
     const lastPetAtRef = React.useRef(-Infinity)
+    const bowlsFedRef = React.useRef(0)
+    const nextRiceAtRef = React.useRef(DEPTH_RICE_THRESHOLD)
+    const fatRef = React.useRef(false)
+    const fatPetsRef = React.useRef(0)
 
     const phaseTimer = React.useRef(null)
     const petTimer = React.useRef(null)
     const eatTimer = React.useRef(null)
+    const fatTimer = React.useRef(null)
     const noticeTimer = React.useRef(null)
     const depthTimer = React.useRef(null)
 
     waitingRef.current = waiting
     phaseRef.current = phase
     metersRef.current = meters
+    bowlsFedRef.current = bowlsFed
+    fatRef.current = fat
+
+    const clearFatTimer = () => {
+      if (fatTimer.current !== null) {
+        clearTimeout(fatTimer.current)
+        fatTimer.current = null
+      }
+    }
+
+    const deflateFat = (noticeKey, cueKind = 'burp') => {
+      clearFatTimer()
+      fatPetsRef.current = 0
+      bowlsFedRef.current = 0
+      setBowlsFed(0)
+      setFat(false)
+      nextRiceAtRef.current = Math.max(DEPTH_RICE_THRESHOLD, metersRef.current + DEPTH_RICE_REFILL_STEP)
+      if (noticeKey) showNotice(noticeKey)
+      if (cueKind && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+        if (typeof audio.chimeAsync === 'function') audio.chimeAsync(cueKind)
+        else audio.chime(cueKind)
+      }
+    }
 
     const clearPhaseTimer = () => {
       if (phaseTimer.current !== null) {
@@ -267,14 +301,20 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
           clearTimeout(eatTimer.current)
           eatTimer.current = null
         }
+        clearFatTimer()
         wasRunning.current = running
         elapsedMsRef.current = 0
         maxDepthRef.current = 0
         petComboRef.current = 0
+        bowlsFedRef.current = 0
+        nextRiceAtRef.current = DEPTH_RICE_THRESHOLD
+        fatPetsRef.current = 0
         setMeters(0)
         setRecap(false)
         setCheerBig(false)
         setRiceState('none')
+        setBowlsFed(0)
+        setFat(false)
         setPetting(false)
         setPetTier(1)
         setNotice(null)
@@ -301,6 +341,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         setRecap(false)
         setCheerBig(false)
         setRiceState('none')
+        nextRiceAtRef.current = DEPTH_RICE_THRESHOLD
         setTide(tideOf())
         setPhase(PHASE.WAKE)
         phaseTimer.current = setTimeout(() => {
@@ -360,8 +401,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         lastTickRef.current = now
         const nextMeters = Math.min(DEPTH_MAX_METERS, Math.floor(elapsedMsRef.current / DEPTH_TICK_MS))
         setMeters(nextMeters)
-        if (nextMeters >= DEPTH_RICE_THRESHOLD) {
-          setRiceState((prev) => (prev === 'none' ? 'offered' : prev))
+        if (!fatRef.current && nextMeters >= nextRiceAtRef.current) {
+          setRiceState((prev) => (prev === 'none' || prev === 'fed' ? 'offered' : prev))
         }
         if (nextMeters >= DEPTH_MAX_METERS) clearDepthTimer()
       }, DEPTH_TICK_MS)
@@ -374,6 +415,7 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         clearDepthTimer()
         if (petTimer.current !== null) clearTimeout(petTimer.current)
         if (eatTimer.current !== null) clearTimeout(eatTimer.current)
+        clearFatTimer()
         if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
       },
       [],
@@ -400,6 +442,20 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       const nextTotal = petTotal + 1
       setPetTotal(nextTotal)
       writePetCount(nextTotal)
+
+      if (fatRef.current) {
+        fatPetsRef.current += 1
+        if (fatPetsRef.current >= FAT_BURP_PETS) {
+          deflateFat('fat.burp', 'burp')
+          if (petTimer.current !== null) clearTimeout(petTimer.current)
+          petTimer.current = setTimeout(() => {
+            petTimer.current = null
+            setPetting(false)
+            setPetTier(1)
+          }, PET_MS)
+          return
+        }
+      }
 
       if (tier === 3 && (notice === null || notice.key !== 'sound.on' && notice.key !== 'sound.off')) {
         showNotice('pet.tickle')
@@ -439,8 +495,16 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
     const feedRice = (event) => {
       if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
       if (riceState !== 'offered') return
+      const nextCount = bowlsFedRef.current + 1
+      bowlsFedRef.current = nextCount
+      setBowlsFed(nextCount)
+      nextRiceAtRef.current = metersRef.current + DEPTH_RICE_REFILL_STEP
       setRiceState('eating')
-      showNotice('rice.nom')
+      if (nextCount >= RICE_FAT_COUNT) {
+        showNotice('rice.nom')
+      } else {
+        showNotice('rice.bowl', { count: nextCount })
+      }
       if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
         if (typeof audio.chimeAsync === 'function') audio.chimeAsync('eat')
         else audio.chime('eat')
@@ -451,6 +515,21 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
       eatTimer.current = setTimeout(() => {
         eatTimer.current = null
         setRiceState('fed')
+        if (nextCount >= RICE_FAT_COUNT) {
+          fatRef.current = true
+          fatPetsRef.current = 0
+          setFat(true)
+          showNotice('fat.on')
+          if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+            if (typeof audio.chimeAsync === 'function') audio.chimeAsync('bwoomp')
+            else audio.chime('bwoomp')
+          }
+          clearFatTimer()
+          fatTimer.current = setTimeout(() => {
+            fatTimer.current = null
+            deflateFat('fat.off', null)
+          }, FAT_MS)
+        }
       }, EAT_MS)
     }
 
@@ -511,6 +590,8 @@ export function createComponents(React, { CSS, art, riceBowl = null, audio, win 
         'data-cheer': cheerBig ? 'big' : 'normal',
         'data-rice': riceState,
         'data-eat': riceState === 'eating' ? 'on' : 'off',
+        'data-fat': fat ? 'on' : 'off',
+        'data-bowls': String(bowlsFed),
         'data-plugin': 'deepseek-chan',
       },
       h('style', null, CSS),

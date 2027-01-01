@@ -251,6 +251,29 @@ export const CSS = `
   .chan-rice-btn { left:calc(50% + 38px); bottom:10px; }
 }
 
+/* Big Fat Fish mode (3 rice bowls fed in session): zero scale(), pure chunky SVG layers! */
+.chan-shadow-fat, .chan-fat-belly, .chan-fat-cheeks { opacity:0; transition:opacity .26s ease; pointer-events:none; }
+.chan-root[data-fat="on"] .chan-shadow-norm { opacity:0; }
+.chan-root[data-fat="on"] .chan-shadow-fat { opacity:0.24; }
+.chan-root[data-fat="on"] .chan-skirt,
+.chan-root[data-fat="on"] .chan-apron,
+.chan-root[data-fat="on"] .chan-bodice,
+.chan-root[data-fat="on"] .chan-blush { opacity:0; }
+.chan-root[data-fat="on"] .chan-fat-belly,
+.chan-root[data-fat="on"] .chan-fat-cheeks { opacity:1; }
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-open,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-cheer,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-brows-calm,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-brows-wait,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-smile,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-sleep,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-sing { opacity:0; animation:none; }
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-happy,
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-pet { opacity:1; }
+.chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-body { animation:chan-fat-breathe 4.4s ease-in-out infinite; }
+.chan-root[data-fat="on"][data-pet="off"] .chan-tail { animation:chan-tail 6.1s ease-in-out infinite; }
+.chan-root[data-fat="on"][data-pet="on"] .chan-body { animation:chan-fat-jiggle .56s ease-in-out; }
+
 /* Body motion, prime-ratio durations so loops rarely sync robotically. */
 .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
 .chan-root[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
@@ -461,6 +484,16 @@ export const CSS = `
   0%, 100% { transform:translateY(0); }
   50%      { transform:translateY(-3.2px); }
 }
+@keyframes chan-fat-breathe {
+  0%, 100% { transform:translateY(0); }
+  50%      { transform:translateY(2.4px); }
+}
+@keyframes chan-fat-jiggle {
+  0%, 100% { transform:translate(0, 0); }
+  25%      { transform:translate(-2px, 1.5px); }
+  50%      { transform:translate(2px, -2px); }
+  75%      { transform:translate(-1px, 1px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
@@ -469,7 +502,7 @@ export const CSS = `
   .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
   .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
   .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
-  .chan-rice-btn, .chan-steam,
+  .chan-rice-btn, .chan-steam, .chan-fat-belly, .chan-fat-cheeks, .chan-shadow-fat, .chan-shadow-norm,
   .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
   .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
   .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,

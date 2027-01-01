@@ -44,10 +44,14 @@ no canvas, no animation library, and no per-frame JavaScript.
 - **Click combos ("Whale Bond")**: rapid clicking escalates blush and tail speed;
   5+ rapid clicks trigger a tickled `> <` wiggle and quip. Reaching 50 lifetime
   pets adds a tiny golden star pin on her bow.
-- **100 m rice bowl gag**: once a turn reaches **`−100 m`**, a steaming rice
-  bowl pops up beside her. Click it to feed her and watch her open a
-  comedically giant 10× anime mouth with `> <` eyes, hearts, sparkles, a
-  `"Nom nom nom! 🍚"` chip, and a playful munch cue (if sound is on).
+- **100 m rice bowl gag & Big Fat Fish mode**: once a turn reaches **`−100 m`**,
+  a steaming rice bowl pops up beside her (and refills every `+30 m` / 60 s).
+  Click it to feed her and watch her open a comedically giant 10× anime mouth
+  with `> <` eyes, hearts, sparkles, and a playful munch cue (if sound is on).
+  Feed **3 bowls** in the same session to trigger **Big Fat Fish** mode: a
+  round, chunky whale-maid belly, stretched apron emblem, puffy mochi cheeks,
+  a stray rice grain on her cheek, and a soft `bwoomp` cue (`15 s` auto-digest
+  or pet her **3 times** to burp back to normal!).
 - **Unread background beacon**: when another session has `completionUnread: true`,
   a subtle dot pulses on her neck-bow gem and the tooltip reports the count.
 - **Circadian tide halo**: ambient halo subtly warms at dawn/dusk and deepens at

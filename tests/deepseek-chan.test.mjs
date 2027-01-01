@@ -16,11 +16,13 @@ import {
 import { createComponents } from '../src/components.js'
 import {
   CHEER_MS,
+  DEPTH_RICE_REFILL_STEP,
   DEPTH_RICE_THRESHOLD,
   DEPTH_TICK_MS,
   EAT_MS,
   EMPTY_STATUS,
   EN,
+  FAT_MS,
   FR,
   OUTFITS,
   PHASE,
@@ -458,6 +460,10 @@ test('audio: async resume(), cooldown not burned on fail, cross-tab lease, cues 
   assert.equal(started.length, 8)
   assert.equal(ctrl.playCue('eat'), true)
   assert.equal(started.length, 11)
+  assert.equal(ctrl.playCue('bwoomp'), true)
+  assert.equal(started.length, 12)
+  assert.equal(ctrl.playCue('burp'), true)
+  assert.equal(started.length, 13)
 
   // Cross-tab lease blocks chime within cooldown even on a fresh controller.
   assert.equal(ctrl.ringChime('done'), true)
@@ -599,11 +605,48 @@ test('lifecycle: cheer does not deadlock when waiting flips; sessionId switch re
     assert.equal(tree.props['data-rice'], 'eating')
     assert.equal(tree.props['data-eat'], 'on')
     const eatChip = tree.children.find((c) => c?.props?.className === 'chan-chip')
-    assert.equal(eatChip.children[0], EN['rice.nom'])
+    assert.equal(eatChip.children[0], formatMessage(EN['rice.bowl'], { count: 1 }))
     timers.advance(EAT_MS)
     tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
     assert.equal(tree.props['data-rice'], 'fed')
     assert.equal(tree.props['data-eat'], 'off')
+    assert.equal(tree.props['data-fat'], 'off')
+    assert.equal(tree.props['data-bowls'], '1')
+
+    // Bowl #2 refills +30 m later (130 m)
+    timers.advance(DEPTH_TICK_MS * DEPTH_RICE_REFILL_STEP)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'offered')
+    tree.children.find((c) => c?.props?.className === 'chan-rice-btn').props.onClick({ stopPropagation() {} })
+    timers.advance(EAT_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-bowls'], '2')
+    assert.equal(tree.props['data-fat'], 'off')
+
+    // Bowl #3 refills +30 m later (160 m) -> BIG FAT FISH mode!
+    timers.advance(DEPTH_TICK_MS * DEPTH_RICE_REFILL_STEP)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-rice'], 'offered')
+    tree.children.find((c) => c?.props?.className === 'chan-rice-btn').props.onClick({ stopPropagation() {} })
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-eat'], 'on')
+    timers.advance(EAT_MS)
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-fat'], 'on')
+    assert.equal(tree.children.find((c) => c?.props?.className === 'chan-chip').children[0], EN['fat.on'])
+
+    // 3 pets while fat -> burp-deflate immediately!
+    const fatBtn = tree.children.find((c) => c?.props?.className === 'chan-hit')
+    fatBtn.props.onClick({})
+    fatBtn.props.onClick({})
+    fatBtn.props.onClick({})
+    tree = harness.flush({ sessionId: 'b', useSessionStatus, t: (k) => EN[k] ?? k })
+    assert.equal(tree.props['data-fat'], 'off')
+    assert.equal(tree.props['data-bowls'], '0')
+    assert.equal(tree.children.find((c) => c?.props?.className === 'chan-chip').children[0], EN['fat.burp'])
+
+    // Sanity-check auto-digest constant is positive
+    assert.equal(FAT_MS, 15000)
 
     harness.unmount()
     assert.deepEqual(timers.counts(), { timeouts: 0, intervals: 0 })
@@ -653,6 +696,8 @@ test('styles: .chan-root scoped, palettes, zones, tides, and reduced-motion pari
     '.chan-root[data-sound="on"]',
     '.chan-root[data-eat="on"]',
     '.chan-mouth-eat',
+    '.chan-root[data-fat="on"]',
+    '.chan-fat-belly',
     'right:calc(50% + 55px)',
     'margin-left:0',
   ]) {

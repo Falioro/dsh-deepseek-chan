@@ -238,9 +238,10 @@ export function createArt(h) {
         ),
       ),
 
-      // Soft halo and grounding shadow.
+      // Soft halo and grounding shadow (wider puddle shadow in Big Fat Fish mode).
       h('circle', { cx: 60, cy: 64, r: 48, fill: `url(#${glow})` }),
-      h('ellipse', { cx: 60, cy: 114.2, rx: 18, ry: 2.5, className: 'chan-ink-fill', opacity: 0.18 }),
+      h('ellipse', { cx: 60, cy: 114.2, rx: 18, ry: 2.5, className: 'chan-ink-fill chan-shadow-norm', opacity: 0.18 }),
+      h('ellipse', { cx: 60, cy: 114.4, rx: 31, ry: 3.6, className: 'chan-ink-fill chan-shadow-fat' }),
 
       h(
         'g',
@@ -478,6 +479,75 @@ export function createArt(h) {
           whaleMark(h),
         ),
 
+        // Big Fat Fish chunky belly overlay (zero scale(), strictly inside x ∈ [22, 98]).
+        h(
+          'g',
+          { className: 'chan-fat-belly' },
+          // Scalloped stretched white petticoat peeking under spherical skirt
+          h('path', {
+            d: 'M25 99.5 C29 107 39 108 44 105.6 C49 108.8 55 108.8 60 106.2 C65 108.8 71 108.8 76 105.6 C81 108 91 107 95 99.5 Z',
+            fill: '#FFFFFF',
+            className: 'chan-ink',
+            strokeWidth: 1.75,
+            strokeLinejoin: 'round',
+          }),
+          // Huge round spherical whale-maid dress dome
+          h('ellipse', {
+            cx: 60,
+            cy: 90.5,
+            rx: 35.5,
+            ry: 21.5,
+            fill: `url(#${dress})`,
+            className: 'chan-ink',
+            strokeWidth: 1.9,
+          }),
+          // Stretched gold embroidery trim across the big round tummy
+          h('path', {
+            d: 'M26.5 96.2 Q60 107.8 93.5 96.2',
+            fill: 'none',
+            className: 'chan-trim',
+            strokeWidth: 1.15,
+            strokeDasharray: '2.8 1.8',
+            opacity: 0.94,
+          }),
+          // Giant stretched round white apron
+          h('ellipse', {
+            cx: 60,
+            cy: 93.2,
+            rx: 24.5,
+            ry: 15.2,
+            fill: '#FFFFFF',
+            className: 'chan-ink',
+            strokeWidth: 1.65,
+          }),
+          // Comically stretched wide whale emblem across her round belly
+          h(
+            'g',
+            { transform: 'translate(60 94.5) scale(1.18 0.92)' },
+            h('path', {
+              d: 'M-8.5 0.5 C-6 -4.5 2 -5 6 -2 C9 0.2 8 3.6 3.5 4.2 C-2 5 -7 3.6 -8.5 0.5 Z',
+              className: 'chan-mark',
+              stroke: 'none',
+            }),
+            h('path', {
+              d: 'M6.2 -1.4 L11.4 -4.2 L10.2 -0.2 L12.6 2.2 L7.2 1.6 Z',
+              className: 'chan-mark',
+              stroke: 'none',
+            }),
+            h('circle', { cx: -4.2, cy: -0.4, r: 1.0, fill: '#FFFFFF' }),
+            h('path', {
+              d: 'M-3.5 -4.2 Q-4.5 -6.6 -2.8 -7.4 M-2.2 -4.2 Q-1.2 -6.4 0.3 -6.8',
+              fill: 'none',
+              strokeWidth: 1.05,
+              strokeLinecap: 'round',
+              className: 'chan-mark',
+            }),
+          ),
+          // Tiny gold buttons straining on the rounded waistband
+          h('circle', { cx: 52.5, cy: 79.8, r: 1.35, className: 'chan-trim-fill' }),
+          h('circle', { cx: 67.5, cy: 79.8, r: 1.35, className: 'chan-trim-fill' }),
+        ),
+
         // Neck bow with tiny accent diamond gem.
         h(
           'g',
@@ -629,6 +699,27 @@ export function createArt(h) {
             strokeWidth: 0.95,
             strokeLinecap: 'round',
             opacity: 0.72,
+          }),
+        ),
+
+        // Puffy mochi cheeks + tiny stray rice grain glued to cheek in Big Fat Fish mode!
+        h(
+          'g',
+          { className: 'chan-fat-cheeks' },
+          h('circle', { cx: 38.2, cy: 64.2, r: 6.4, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.65 }),
+          h('circle', { cx: 81.8, cy: 64.2, r: 6.4, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.65 }),
+          h('ellipse', { cx: 39.2, cy: 64.8, rx: 4.8, ry: 2.9, fill: '#FF9FB4', opacity: 0.85 }),
+          h('ellipse', { cx: 80.8, cy: 64.8, rx: 4.8, ry: 2.9, fill: '#FF9FB4', opacity: 0.85 }),
+          // Stray cooked white rice grain on her right cheek
+          h('ellipse', {
+            cx: 74.8,
+            cy: 65.8,
+            rx: 2.6,
+            ry: 1.4,
+            transform: 'rotate(-24 74.8 65.8)',
+            fill: '#FFFFFF',
+            className: 'chan-ink',
+            strokeWidth: 1.0,
           }),
         ),
 

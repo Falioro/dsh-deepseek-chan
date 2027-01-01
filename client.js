@@ -45,6 +45,10 @@ window.__ModuleLoader__.load({
       'depth.record': 'New record: −{meters} m',
       'rice.feed': 'Feed rice bowl to DeepSeek Chan!',
       'rice.nom': 'Nom nom nom! 🍚',
+      'rice.bowl': 'Nom! ({count}/3) 🍚',
+      'fat.on': 'Big fat fish! 🐟',
+      'fat.burp': 'Excuse me! 🫧',
+      'fat.off': 'All digested! 🫧',
     }
 
     const FR = {
@@ -69,6 +73,10 @@ window.__ModuleLoader__.load({
       'depth.record': 'Record : −{meters} m',
       'rice.feed': 'Donner le bol de riz à DeepSeek Chan !',
       'rice.nom': 'Miam miam miam ! 🍚',
+      'rice.bowl': 'Miam ! ({count}/3) 🍚',
+      'fat.on': 'Gros poisson dodu ! 🐟',
+      'fat.burp': 'Oups ! 🫧',
+      'fat.off': 'Tout digéré ! 🫧',
     }
 
     // Keep in sync with the CSS timeline in src/styles.js.
@@ -82,6 +90,10 @@ window.__ModuleLoader__.load({
     const DEPTH_DEEP_THRESHOLD = 45
     const DEPTH_CHIME_DEEP_THRESHOLD = 60
     const DEPTH_RICE_THRESHOLD = 100
+    const DEPTH_RICE_REFILL_STEP = 30
+    const RICE_FAT_COUNT = 3
+    const FAT_MS = 15000
+    const FAT_BURP_PETS = 3
     const DEPTH_STALL_THRESHOLD = 150
     const DEPTH_RECORD_MIN = 20
     const DEPTH_TICK_MS = 2000
@@ -477,6 +489,29 @@ window.__ModuleLoader__.load({
       .chan-rice-btn { left:calc(50% + 38px); bottom:10px; }
     }
 
+    /* Big Fat Fish mode (3 rice bowls fed in session): zero scale(), pure chunky SVG layers! */
+    .chan-shadow-fat, .chan-fat-belly, .chan-fat-cheeks { opacity:0; transition:opacity .26s ease; pointer-events:none; }
+    .chan-root[data-fat="on"] .chan-shadow-norm { opacity:0; }
+    .chan-root[data-fat="on"] .chan-shadow-fat { opacity:0.24; }
+    .chan-root[data-fat="on"] .chan-skirt,
+    .chan-root[data-fat="on"] .chan-apron,
+    .chan-root[data-fat="on"] .chan-bodice,
+    .chan-root[data-fat="on"] .chan-blush { opacity:0; }
+    .chan-root[data-fat="on"] .chan-fat-belly,
+    .chan-root[data-fat="on"] .chan-fat-cheeks { opacity:1; }
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-open,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-cheer,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-brows-calm,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-brows-wait,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-smile,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-sleep,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-sing { opacity:0; animation:none; }
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-eyes-happy,
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-mouth-pet { opacity:1; }
+    .chan-root[data-fat="on"][data-pet="off"][data-eat="off"] .chan-body { animation:chan-fat-breathe 4.4s ease-in-out infinite; }
+    .chan-root[data-fat="on"][data-pet="off"] .chan-tail { animation:chan-tail 6.1s ease-in-out infinite; }
+    .chan-root[data-fat="on"][data-pet="on"] .chan-body { animation:chan-fat-jiggle .56s ease-in-out; }
+
     /* Body motion, prime-ratio durations so loops rarely sync robotically. */
     .chan-root[data-phase="sleep"] .chan-body { animation:chan-breathe 3.7s ease-in-out infinite; }
     .chan-root[data-phase="wake"] .chan-body { animation:chan-hop .62s cubic-bezier(.3,.1,.3,1); }
@@ -687,6 +722,16 @@ window.__ModuleLoader__.load({
       0%, 100% { transform:translateY(0); }
       50%      { transform:translateY(-3.2px); }
     }
+    @keyframes chan-fat-breathe {
+      0%, 100% { transform:translateY(0); }
+      50%      { transform:translateY(2.4px); }
+    }
+    @keyframes chan-fat-jiggle {
+      0%, 100% { transform:translate(0, 0); }
+      25%      { transform:translate(-2px, 1.5px); }
+      50%      { transform:translate(2px, -2px); }
+      75%      { transform:translate(-1px, 1px); }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       .chan-root, .chan-depth, .chan-sound-dot, .chan-blush,
@@ -695,7 +740,7 @@ window.__ModuleLoader__.load({
       .chan-mouth-smile, .chan-mouth-sleep, .chan-mouth-sing, .chan-mouth-pet, .chan-mouth-eat,
       .chan-zzz, .chan-bubbles, .chan-notes, .chan-q, .chan-sparkles, .chan-hearts,
       .chan-spout, .chan-stall-drop, .chan-unread-dot, .chan-bond-pin,
-      .chan-rice-btn, .chan-steam,
+      .chan-rice-btn, .chan-steam, .chan-fat-belly, .chan-fat-cheeks, .chan-shadow-fat, .chan-shadow-norm,
       .chan-arm-r, .chan-arms-rest, .chan-arms-cheer, .chan-hand-up,
       .chan-body, .chan-tail, .chan-hairback, .chan-z, .chan-bubble, .chan-note,
       .chan-q, .chan-sparkle, .chan-heart, .chan-hand-l, .chan-hand-r, .chan-chip,
@@ -952,9 +997,10 @@ window.__ModuleLoader__.load({
             ),
           ),
 
-          // Soft halo and grounding shadow.
+          // Soft halo and grounding shadow (wider puddle shadow in Big Fat Fish mode).
           h('circle', { cx: 60, cy: 64, r: 48, fill: `url(#${glow})` }),
-          h('ellipse', { cx: 60, cy: 114.2, rx: 18, ry: 2.5, className: 'chan-ink-fill', opacity: 0.18 }),
+          h('ellipse', { cx: 60, cy: 114.2, rx: 18, ry: 2.5, className: 'chan-ink-fill chan-shadow-norm', opacity: 0.18 }),
+          h('ellipse', { cx: 60, cy: 114.4, rx: 31, ry: 3.6, className: 'chan-ink-fill chan-shadow-fat' }),
 
           h(
             'g',
@@ -1192,6 +1238,75 @@ window.__ModuleLoader__.load({
               whaleMark(h),
             ),
 
+            // Big Fat Fish chunky belly overlay (zero scale(), strictly inside x ∈ [22, 98]).
+            h(
+              'g',
+              { className: 'chan-fat-belly' },
+              // Scalloped stretched white petticoat peeking under spherical skirt
+              h('path', {
+                d: 'M25 99.5 C29 107 39 108 44 105.6 C49 108.8 55 108.8 60 106.2 C65 108.8 71 108.8 76 105.6 C81 108 91 107 95 99.5 Z',
+                fill: '#FFFFFF',
+                className: 'chan-ink',
+                strokeWidth: 1.75,
+                strokeLinejoin: 'round',
+              }),
+              // Huge round spherical whale-maid dress dome
+              h('ellipse', {
+                cx: 60,
+                cy: 90.5,
+                rx: 35.5,
+                ry: 21.5,
+                fill: `url(#${dress})`,
+                className: 'chan-ink',
+                strokeWidth: 1.9,
+              }),
+              // Stretched gold embroidery trim across the big round tummy
+              h('path', {
+                d: 'M26.5 96.2 Q60 107.8 93.5 96.2',
+                fill: 'none',
+                className: 'chan-trim',
+                strokeWidth: 1.15,
+                strokeDasharray: '2.8 1.8',
+                opacity: 0.94,
+              }),
+              // Giant stretched round white apron
+              h('ellipse', {
+                cx: 60,
+                cy: 93.2,
+                rx: 24.5,
+                ry: 15.2,
+                fill: '#FFFFFF',
+                className: 'chan-ink',
+                strokeWidth: 1.65,
+              }),
+              // Comically stretched wide whale emblem across her round belly
+              h(
+                'g',
+                { transform: 'translate(60 94.5) scale(1.18 0.92)' },
+                h('path', {
+                  d: 'M-8.5 0.5 C-6 -4.5 2 -5 6 -2 C9 0.2 8 3.6 3.5 4.2 C-2 5 -7 3.6 -8.5 0.5 Z',
+                  className: 'chan-mark',
+                  stroke: 'none',
+                }),
+                h('path', {
+                  d: 'M6.2 -1.4 L11.4 -4.2 L10.2 -0.2 L12.6 2.2 L7.2 1.6 Z',
+                  className: 'chan-mark',
+                  stroke: 'none',
+                }),
+                h('circle', { cx: -4.2, cy: -0.4, r: 1.0, fill: '#FFFFFF' }),
+                h('path', {
+                  d: 'M-3.5 -4.2 Q-4.5 -6.6 -2.8 -7.4 M-2.2 -4.2 Q-1.2 -6.4 0.3 -6.8',
+                  fill: 'none',
+                  strokeWidth: 1.05,
+                  strokeLinecap: 'round',
+                  className: 'chan-mark',
+                }),
+              ),
+              // Tiny gold buttons straining on the rounded waistband
+              h('circle', { cx: 52.5, cy: 79.8, r: 1.35, className: 'chan-trim-fill' }),
+              h('circle', { cx: 67.5, cy: 79.8, r: 1.35, className: 'chan-trim-fill' }),
+            ),
+
             // Neck bow with tiny accent diamond gem.
             h(
               'g',
@@ -1343,6 +1458,27 @@ window.__ModuleLoader__.load({
                 strokeWidth: 0.95,
                 strokeLinecap: 'round',
                 opacity: 0.72,
+              }),
+            ),
+
+            // Puffy mochi cheeks + tiny stray rice grain glued to cheek in Big Fat Fish mode!
+            h(
+              'g',
+              { className: 'chan-fat-cheeks' },
+              h('circle', { cx: 38.2, cy: 64.2, r: 6.4, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.65 }),
+              h('circle', { cx: 81.8, cy: 64.2, r: 6.4, fill: '#FFE9DC', className: 'chan-ink', strokeWidth: 1.65 }),
+              h('ellipse', { cx: 39.2, cy: 64.8, rx: 4.8, ry: 2.9, fill: '#FF9FB4', opacity: 0.85 }),
+              h('ellipse', { cx: 80.8, cy: 64.8, rx: 4.8, ry: 2.9, fill: '#FF9FB4', opacity: 0.85 }),
+              // Stray cooked white rice grain on her right cheek
+              h('ellipse', {
+                cx: 74.8,
+                cy: 65.8,
+                rx: 2.6,
+                ry: 1.4,
+                transform: 'rotate(-24 74.8 65.8)',
+                fill: '#FFFFFF',
+                className: 'chan-ink',
+                strokeWidth: 1.0,
               }),
             ),
 
@@ -1969,6 +2105,56 @@ window.__ModuleLoader__.load({
           master.gain.value = CHIME_GAIN
           master.connect(ctx.destination)
 
+          if (kind === 'bwoomp') {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(146.83, now)
+            if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+              osc.frequency.exponentialRampToValueAtTime(104.65, now + 0.24)
+            }
+            gain.gain.setValueAtTime(0.0001, now)
+            gain.gain.exponentialRampToValueAtTime(0.75, now + 0.02)
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.onended = () => {
+              try {
+                master.disconnect()
+              } catch {
+                /* ignore */
+              }
+            }
+            osc.start(now)
+            osc.stop(now + 0.3)
+            return true
+          }
+
+          if (kind === 'burp') {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(260, now)
+            if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+              osc.frequency.exponentialRampToValueAtTime(132, now + 0.16)
+            }
+            gain.gain.setValueAtTime(0.0001, now)
+            gain.gain.exponentialRampToValueAtTime(0.5, now + 0.015)
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.onended = () => {
+              try {
+                master.disconnect()
+              } catch {
+                /* ignore */
+              }
+            }
+            osc.start(now)
+            osc.stop(now + 0.21)
+            return true
+          }
+
           if (kind === 'pet') {
             const osc = ctx.createOscillator()
             const gain = ctx.createGain()
@@ -2291,6 +2477,8 @@ window.__ModuleLoader__.load({
         const [recap, setRecap] = React.useState(false)
         const [cheerBig, setCheerBig] = React.useState(false)
         const [riceState, setRiceState] = React.useState('none') // 'none' | 'offered' | 'eating' | 'fed'
+        const [fat, setFat] = React.useState(false)
+        const [bowlsFed, setBowlsFed] = React.useState(0)
         const [tide, setTide] = React.useState(() => tideOf())
 
         const wasRunning = React.useRef(null)
@@ -2303,16 +2491,44 @@ window.__ModuleLoader__.load({
         const lastTickRef = React.useRef(0)
         const petComboRef = React.useRef(0)
         const lastPetAtRef = React.useRef(-Infinity)
+        const bowlsFedRef = React.useRef(0)
+        const nextRiceAtRef = React.useRef(DEPTH_RICE_THRESHOLD)
+        const fatRef = React.useRef(false)
+        const fatPetsRef = React.useRef(0)
 
         const phaseTimer = React.useRef(null)
         const petTimer = React.useRef(null)
         const eatTimer = React.useRef(null)
+        const fatTimer = React.useRef(null)
         const noticeTimer = React.useRef(null)
         const depthTimer = React.useRef(null)
 
         waitingRef.current = waiting
         phaseRef.current = phase
         metersRef.current = meters
+        bowlsFedRef.current = bowlsFed
+        fatRef.current = fat
+
+        const clearFatTimer = () => {
+          if (fatTimer.current !== null) {
+            clearTimeout(fatTimer.current)
+            fatTimer.current = null
+          }
+        }
+
+        const deflateFat = (noticeKey, cueKind = 'burp') => {
+          clearFatTimer()
+          fatPetsRef.current = 0
+          bowlsFedRef.current = 0
+          setBowlsFed(0)
+          setFat(false)
+          nextRiceAtRef.current = Math.max(DEPTH_RICE_THRESHOLD, metersRef.current + DEPTH_RICE_REFILL_STEP)
+          if (noticeKey) showNotice(noticeKey)
+          if (cueKind && typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+            if (typeof audio.chimeAsync === 'function') audio.chimeAsync(cueKind)
+            else audio.chime(cueKind)
+          }
+        }
 
         const clearPhaseTimer = () => {
           if (phaseTimer.current !== null) {
@@ -2361,14 +2577,20 @@ window.__ModuleLoader__.load({
               clearTimeout(eatTimer.current)
               eatTimer.current = null
             }
+            clearFatTimer()
             wasRunning.current = running
             elapsedMsRef.current = 0
             maxDepthRef.current = 0
             petComboRef.current = 0
+            bowlsFedRef.current = 0
+            nextRiceAtRef.current = DEPTH_RICE_THRESHOLD
+            fatPetsRef.current = 0
             setMeters(0)
             setRecap(false)
             setCheerBig(false)
             setRiceState('none')
+            setBowlsFed(0)
+            setFat(false)
             setPetting(false)
             setPetTier(1)
             setNotice(null)
@@ -2395,6 +2617,7 @@ window.__ModuleLoader__.load({
             setRecap(false)
             setCheerBig(false)
             setRiceState('none')
+            nextRiceAtRef.current = DEPTH_RICE_THRESHOLD
             setTide(tideOf())
             setPhase(PHASE.WAKE)
             phaseTimer.current = setTimeout(() => {
@@ -2454,8 +2677,8 @@ window.__ModuleLoader__.load({
             lastTickRef.current = now
             const nextMeters = Math.min(DEPTH_MAX_METERS, Math.floor(elapsedMsRef.current / DEPTH_TICK_MS))
             setMeters(nextMeters)
-            if (nextMeters >= DEPTH_RICE_THRESHOLD) {
-              setRiceState((prev) => (prev === 'none' ? 'offered' : prev))
+            if (!fatRef.current && nextMeters >= nextRiceAtRef.current) {
+              setRiceState((prev) => (prev === 'none' || prev === 'fed' ? 'offered' : prev))
             }
             if (nextMeters >= DEPTH_MAX_METERS) clearDepthTimer()
           }, DEPTH_TICK_MS)
@@ -2468,6 +2691,7 @@ window.__ModuleLoader__.load({
             clearDepthTimer()
             if (petTimer.current !== null) clearTimeout(petTimer.current)
             if (eatTimer.current !== null) clearTimeout(eatTimer.current)
+            clearFatTimer()
             if (noticeTimer.current !== null) clearTimeout(noticeTimer.current)
           },
           [],
@@ -2494,6 +2718,20 @@ window.__ModuleLoader__.load({
           const nextTotal = petTotal + 1
           setPetTotal(nextTotal)
           writePetCount(nextTotal)
+
+          if (fatRef.current) {
+            fatPetsRef.current += 1
+            if (fatPetsRef.current >= FAT_BURP_PETS) {
+              deflateFat('fat.burp', 'burp')
+              if (petTimer.current !== null) clearTimeout(petTimer.current)
+              petTimer.current = setTimeout(() => {
+                petTimer.current = null
+                setPetting(false)
+                setPetTier(1)
+              }, PET_MS)
+              return
+            }
+          }
 
           if (tier === 3 && (notice === null || notice.key !== 'sound.on' && notice.key !== 'sound.off')) {
             showNotice('pet.tickle')
@@ -2533,8 +2771,16 @@ window.__ModuleLoader__.load({
         const feedRice = (event) => {
           if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
           if (riceState !== 'offered') return
+          const nextCount = bowlsFedRef.current + 1
+          bowlsFedRef.current = nextCount
+          setBowlsFed(nextCount)
+          nextRiceAtRef.current = metersRef.current + DEPTH_RICE_REFILL_STEP
           setRiceState('eating')
-          showNotice('rice.nom')
+          if (nextCount >= RICE_FAT_COUNT) {
+            showNotice('rice.nom')
+          } else {
+            showNotice('rice.bowl', { count: nextCount })
+          }
           if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
             if (typeof audio.chimeAsync === 'function') audio.chimeAsync('eat')
             else audio.chime('eat')
@@ -2545,6 +2791,21 @@ window.__ModuleLoader__.load({
           eatTimer.current = setTimeout(() => {
             eatTimer.current = null
             setRiceState('fed')
+            if (nextCount >= RICE_FAT_COUNT) {
+              fatRef.current = true
+              fatPetsRef.current = 0
+              setFat(true)
+              showNotice('fat.on')
+              if (typeof audio.soundIsOff === 'function' && !audio.soundIsOff()) {
+                if (typeof audio.chimeAsync === 'function') audio.chimeAsync('bwoomp')
+                else audio.chime('bwoomp')
+              }
+              clearFatTimer()
+              fatTimer.current = setTimeout(() => {
+                fatTimer.current = null
+                deflateFat('fat.off', null)
+              }, FAT_MS)
+            }
           }, EAT_MS)
         }
 
@@ -2605,6 +2866,8 @@ window.__ModuleLoader__.load({
             'data-cheer': cheerBig ? 'big' : 'normal',
             'data-rice': riceState,
             'data-eat': riceState === 'eating' ? 'on' : 'off',
+            'data-fat': fat ? 'on' : 'off',
+            'data-bowls': String(bowlsFed),
             'data-plugin': 'deepseek-chan',
           },
           h('style', null, CSS),

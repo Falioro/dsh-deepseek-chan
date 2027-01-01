@@ -134,6 +134,56 @@ export function createChimeController(win, nowFn = () => Date.now()) {
       master.gain.value = CHIME_GAIN
       master.connect(ctx.destination)
 
+      if (kind === 'bwoomp') {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(146.83, now)
+        if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+          osc.frequency.exponentialRampToValueAtTime(104.65, now + 0.24)
+        }
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.exponentialRampToValueAtTime(0.75, now + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+        osc.connect(gain)
+        gain.connect(master)
+        osc.onended = () => {
+          try {
+            master.disconnect()
+          } catch {
+            /* ignore */
+          }
+        }
+        osc.start(now)
+        osc.stop(now + 0.3)
+        return true
+      }
+
+      if (kind === 'burp') {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(260, now)
+        if (typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+          osc.frequency.exponentialRampToValueAtTime(132, now + 0.16)
+        }
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.exponentialRampToValueAtTime(0.5, now + 0.015)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19)
+        osc.connect(gain)
+        gain.connect(master)
+        osc.onended = () => {
+          try {
+            master.disconnect()
+          } catch {
+            /* ignore */
+          }
+        }
+        osc.start(now)
+        osc.stop(now + 0.21)
+        return true
+      }
+
       if (kind === 'pet') {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()

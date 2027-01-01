@@ -48,11 +48,14 @@ frame.
   joues roses et la queue ; à partir de 5 clics rapides, elle réagit en mode
   chatouillée (`> <` + petite réplique). À 50 caresses cumulées, une petite
   étoile dorée apparaît sur son nœud.
-- **Bol de riz à −100 m** : dès qu'un tour atteint **`−100 m`**, un bol de riz
-  fumant apparaît à côté d'elle. Clique dessus pour la nourrir : elle ouvre une
-  bouche comiquement **10× plus grande**, les yeux `> <`, des cœurs, une
-  pastille `« Miam miam miam ! 🍚 »` et un petit son de dégustation (si le son
-  est activé).
+- **Bol de riz à −100 m & mode « Big Fat Fish »** : dès qu'un tour atteint
+  **`−100 m`**, un bol de riz fumant apparaît à côté d'elle (recharge toutes
+  les `+30 m` / 60 s). Clique dessus pour la nourrir : bouche comiquement **10×
+  plus grande**, yeux `> <`, cœurs, étincelles et son de dégustation (si le son
+  est activé). Après **3 bols** dans la session, elle passe en mode **« Big Fat
+  Fish »** : ventre tout rond, logo baleine étiré sur le tablier, joues
+  joufflues, grain de riz sur la joue et son `bwoomp` doux (`15 s` pour digérer,
+  ou **3 caresses** pour un petit « Oups ! 🫧 » immédiat).
 - **Indicateur de tours non lus** : lorsqu'une autre session a
   `completionUnread: true`, un discret point lumineux pulse sur la gemme de son
   col et l'infobulle affiche le compteur.

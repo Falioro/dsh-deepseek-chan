@@ -31,6 +31,10 @@ export const EN = {
   'depth.record': 'New record: −{meters} m',
   'rice.feed': 'Feed rice bowl to DeepSeek Chan!',
   'rice.nom': 'Nom nom nom! 🍚',
+  'rice.bowl': 'Nom! ({count}/3) 🍚',
+  'fat.on': 'Big fat fish! 🐟',
+  'fat.burp': 'Excuse me! 🫧',
+  'fat.off': 'All digested! 🫧',
 }
 
 export const FR = {
@@ -55,6 +59,10 @@ export const FR = {
   'depth.record': 'Record : −{meters} m',
   'rice.feed': 'Donner le bol de riz à DeepSeek Chan !',
   'rice.nom': 'Miam miam miam ! 🍚',
+  'rice.bowl': 'Miam ! ({count}/3) 🍚',
+  'fat.on': 'Gros poisson dodu ! 🐟',
+  'fat.burp': 'Oups ! 🫧',
+  'fat.off': 'Tout digéré ! 🫧',
 }
 
 // Keep in sync with the CSS timeline in src/styles.js.
@@ -68,6 +76,10 @@ export const PET_BOND_MILESTONE = 50
 export const DEPTH_DEEP_THRESHOLD = 45
 export const DEPTH_CHIME_DEEP_THRESHOLD = 60
 export const DEPTH_RICE_THRESHOLD = 100
+export const DEPTH_RICE_REFILL_STEP = 30
+export const RICE_FAT_COUNT = 3
+export const FAT_MS = 15000
+export const FAT_BURP_PETS = 3
 export const DEPTH_STALL_THRESHOLD = 150
 export const DEPTH_RECORD_MIN = 20
 export const DEPTH_TICK_MS = 2000
