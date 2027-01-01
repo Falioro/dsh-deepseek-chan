@@ -869,8 +869,10 @@ test('drag-and-drop: 6 snap zones, persistence, Alt+click home, and SpotOverlay 
   assert.equal(tree.children[1].find((z) => z.props.key === 'top-left').props['data-hover'], 'on')
   assert.ok(tree.children[3], 'expected drag ghost')
   // External storage event resets to dock while subscribed
+  const unsubSpot = spotStore.subscribe(() => {})
   win.localStorage.setItem(SPOT_STORAGE_KEY, 'dock')
   win.dispatch('storage', { key: SPOT_STORAGE_KEY })
   assert.equal(spotStore.getSnapshot().spot, 'dock')
+  unsubSpot()
   overlayHarness.unmount()
 })
