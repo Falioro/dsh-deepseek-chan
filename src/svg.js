@@ -810,32 +810,24 @@ export function createArt(h) {
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }),
-        // Comedically huge 10x open anime mouth when fed the 100 m rice bowl!
+        // Iconic giant open chibi mouth (smooth wavy top arch + coral interior + wide soft pink tongue).
         h(
           'g',
           { className: 'chan-mouth-eat' },
-          h('ellipse', {
-            cx: 60,
-            cy: 73,
-            rx: 17.5,
-            ry: 16.5,
-            fill: '#9C2F4C',
-            className: 'chan-ink',
-            strokeWidth: 2.1,
-          }),
-          // Upper cute white tooth / shine rim
           h('path', {
-            d: 'M46 65.2 Q60 60.4 74 65.2 L71.5 69.2 Q60 66.2 48.5 69.2 Z',
-            fill: '#FFFFFF',
-            opacity: 0.96,
+            d:
+              'M45.5 64.5 Q53.0 63.0 60 60.6 Q67.0 63.0 74.5 64.5 ' +
+              'C76.6 70.8 72.8 77.2 60 77.4 C47.2 77.2 43.4 70.8 45.5 64.5 Z',
+            fill: '#D84B64',
+            stroke: '#8A2842',
+            strokeWidth: 1.85,
+            strokeLinejoin: 'round',
           }),
-          // Giant happy pink tongue
+          // Soft wide rounded pink tongue filling lower curve
           h('path', {
-            d: 'M47.8 81.2 Q60 72.8 72.2 81.2 Q67.4 89.2 60 89.2 Q52.6 89.2 47.8 81.2 Z',
-            fill: '#FF8FAB',
+            d: 'M48.2 71.8 Q60 64.2 71.8 71.8 C69.8 75.8 65.4 77.0 60 77.0 C54.6 77.0 50.2 75.8 48.2 71.8 Z',
+            fill: '#F1889C',
           }),
-          // Inner glossy highlight on cheek edge of mouth
-          h('ellipse', { cx: 60, cy: 73.5, rx: 14, ry: 12.5, fill: 'none', stroke: '#D45774', strokeWidth: 1, opacity: 0.45 }),
         ),
 
         // Fluffy bangs and cheek-hugging side locks.
