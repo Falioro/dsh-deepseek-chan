@@ -2,13 +2,24 @@
 
 All notable changes to `@local/deepseek-chan` are documented in this file.
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- **100 m rice bowl gag**: steaming clickable rice bowl appears at `−100 m` (refills every `+30 m` / 60 s); feeding her triggers a pixel-matched half-lidded expression, raised blush, comedically giant cupid-peak open mouth with coral cavity & pink tongue, hearts/sparkles, `"Nom nom nom! 🍚"` / `"Miam miam miam ! 🍚"` chip, and a playful WebAudio `eat` cue.
+- **Big Fat Fish mode (3 rice bowls in session)**: eating 3 bowls turns her into a round, chunky whale-maid orb (`data-fat="on"`, zero `scale()`) with stretched whale apron emblem, puffy mochi cheeks, stray rice grain, sluggish waddle, and `bwoomp`/`burp` WebAudio cues — auto-digests after `15 s` or immediately after **3 pets**.
+- **6-zone drag-and-drop**: left-click drag (`>= 6 px`) snaps DeepSeek Chan across 6 DSH-chrome-aligned zones (`dock`, `composer-top-right`, `top-left`, `bottom-left`, `top-right`, `bottom-right`) via `shell.overlay`, persists in `localStorage` (`deepseek-chan.spot`), syncs across tabs, returns home on `Alt+click`, and plays a heavy landing bounce + `thud` cue in Big Fat Fish mode.
+- **Stage transition animations**: `cheer → doze (0.62 s) → sleep` settle, slide-up `wait` hand & `?` pop-in, flying rice grains + appetite pounce during `eat`, radial bubble poof + BOING bounce on Big Fat Fish inflate, and rising bubble sigh jet + relief hop on deflate — all pure CSS `translate`/`opacity` and `prefers-reduced-motion` safe.
+- **Automatic EN/FR locale detection**: detects language from active DSH locale, `<html lang>`, and `navigator.languages` with regional-tag normalization (`fr-FR` → `fr`, `en-US` → `en`).
+- Refreshed `assets/preview.png` (v1.2.0) and GitHub social preview showcasing the rice bowl gag, Big Fat Fish mode, 7 moods (incl. `doze`), and 4 outfits.
+
+### Fixed
+- Drag snap zones now dynamically align around the DSH left sidebar, right panel, composer, and dock (`dockRect` `width`/`height`).
+- Dragging can no longer get stuck on window `blur` or `Escape` (`setPointerCapture` / `releasePointerCapture`), with dimmed source (`opacity: 0.25`) and elevated ghost (`z-index: 50`).
+- Subscribed `spotStore` in the DnD cross-tab `storage` regression test.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added
-- **Stage transition animations**: `cheer → doze (0.62 s) → sleep` settle, slide-up `wait` hand & `?` pop-in, flying rice grains + appetite pounce during `eat`, radial bubble poof + BOING bounce on Big Fat Fish inflate, and rising bubble sigh jet + relief hop on deflate — all pure CSS `translate`/`opacity` and `prefers-reduced-motion` safe.
-- **6-zone drag-and-drop**: left-click drag (`>= 6 px`) snaps DeepSeek Chan across 6 zones (`dock`, `composer-top-right`, `top-left`, `bottom-left`, `top-right`, `bottom-right`) via `shell.overlay`, persists in `localStorage` (`deepseek-chan.spot`), syncs across tabs, returns home on `Alt+click`, and plays a heavy landing bounce + `thud` cue when dropped in Big Fat Fish mode.
-- **Big Fat Fish mode (3 rice bowls in session)**: bowls refill every `+30 m` (60 s) after `−100 m`; eating 3 bowls turns her into a round, chunky whale-maid orb (`data-fat="on"`, zero `scale()`) with stretched whale apron emblem, puffy mochi cheeks, stray rice grain, sluggish waddle, and `bwoomp`/`burp` WebAudio cues — auto-digests after `15 s` or immediately after **3 pets**.
-- **100 m rice bowl gag**: steaming clickable rice bowl appears at `−100 m`; feeding her triggers a comedically giant 10× open mouth, `> <` munch eyes, chomp bounce, hearts/sparkles, `"Nom nom nom! 🍚"` / `"Miam miam miam ! 🍚"` chip, and a playful WebAudio `eat` cue.
 - Chibi V3 inline-SVG redesign with full outfit palette theming (`navy`, `abyss`, `ice`, `sakura`), tinted outlines (`--chan-ink`), refreshed `icon.svg`, and scoped SVG gradient IDs (`useId` + monotonic counter).
 - Pelagic depth zones (`sunlit` / `twilight` / `midnight` / `abyss`), circadian tide lighting (`dawn` / `day` / `dusk` / `night`), and gentle long-dive stall cue (`>= 150 m`).
 - Organic pure-CSS eye blink during `work`/`wait`, prime-ratio animation loops, and wake whale-spout droplets.

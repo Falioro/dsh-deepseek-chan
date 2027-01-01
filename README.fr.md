@@ -15,7 +15,7 @@ frame.
 
 [Read this README in English](README.md)
 
-<img src="assets/preview.png" alt="Aperçu DeepSeek Chan v1.1.0 — dock DSH, 6 humeurs et 4 tenues" width="100%" />
+<img src="assets/preview.png" alt="Aperçu DeepSeek Chan v1.2.0 — dock DSH, bol de riz −100 m, Big Fat Fish, 7 humeurs et 4 tenues" width="100%" />
 
 | État | Déclencheur | Ce qu'on voit |
 |---|---|---|
@@ -24,6 +24,7 @@ frame.
 | `work` | le tour tourne | flotte, cligne naturellement des yeux, cheveux et queue balancent, bulles et notes |
 | `wait` | le tour attend quelque chose de toi | main levée, bulle « ? » qui oscille, jauge de profondeur en pause |
 | `cheer` | le tour vient de finir | yeux joyeux `> <`, bouche rieuse, bras levés, étincelles et notes (2,8 s) |
+| `doze` | juste après `cheer` | transition d'endormissement douce avant le retour au repos (0,62 s) |
 | `pet` | tu cliques sur elle | saut de joie, yeux `^ ^`, sourire `ω`, cœurs, étincelles et combos rapides (0,72 s) |
 
 `wake` enchaîne sur `work` ou `wait` ; `cheer` passe par un court `doze` d'endormissement (0,62 s) avant de retomber sur `sleep`.
@@ -50,9 +51,9 @@ frame.
   étoile dorée apparaît sur son nœud.
 - **Bol de riz à −100 m & mode « Big Fat Fish »** : dès qu'un tour atteint
   **`−100 m`**, un bol de riz fumant apparaît à côté d'elle (recharge toutes
-  les `+30 m` / 60 s). Clique dessus pour la nourrir : bouche comiquement **10×
-  plus grande**, yeux `> <`, cœurs, étincelles et son de dégustation (si le son
-  est activé). Après **3 bols** dans la session, elle passe en mode **« Big Fat
+  les `+30 m` / 60 s). Clique dessus pour la nourrir : bouche comiquement **10× plus grande**, yeux
+  mi-clos, blush relevé, grains de riz volants, cœurs/étincelles et son de
+  dégustation (si le son est activé). Après **3 bols** dans la session, elle passe en mode **« Big Fat
   Fish »** : ventre tout rond, logo baleine étiré sur le tablier, joues
   joufflues, grain de riz sur la joue et son `bwoomp` doux (`15 s` pour digérer,
   ou **3 caresses** pour un petit « Oups ! 🫧 » immédiat).
@@ -144,8 +145,12 @@ plugin_manager set_bundle  target = <identifiant du bundle>  enabled = false
 - **Position** : `order` dans `src/plugin.js` (`0` = activity, `1` = usage,
   `5` = DeepSeek Chan).
 - **Taille** : `width` / `height` du SVG (`96`) dans `src/svg.js`.
-- **Durées d'état** : `WAKE_MS`, `CHEER_MS`, `PET_MS`, `NOTICE_MS` dans
-  `src/constants.js` (à garder alignées avec `src/styles.js`).
+- **Langue EN/FR automatique** : détecte la langue depuis la locale DSH
+  active, `<html lang>` et `navigator.languages` (y compris les codes
+  régionaux `fr-FR` / `en-US`) pour afficher automatiquement les bons textes.
+- **Durées d'état** : `WAKE_MS`, `CHEER_MS`, `DOZE_MS`, `PET_MS`, `EAT_MS`,
+  `FAT_MS`, `FX_MS`, `NOTICE_MS` dans `src/constants.js` (à garder alignées
+  avec `src/styles.js`).
 - **Palette** : les variables CSS `--chan-*` dans `src/styles.js` (`navy` par
   défaut, plus `abyss`, `ice` et `sakura`).
 - **Textes** : les dictionnaires `EN` / `FR` dans `src/constants.js`, et les

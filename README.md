@@ -13,7 +13,7 @@ no canvas, no animation library, and no per-frame JavaScript.
 
 [Lire ce README en français](README.fr.md)
 
-<img src="assets/preview.png" alt="DeepSeek Chan v1.1.0 preview — DSH composer dock, 6 moods, and 4 outfits" width="100%" />
+<img src="assets/preview.png" alt="DeepSeek Chan v1.2.0 preview — DSH composer dock, 100 m rice bowl gag, Big Fat Fish, 7 moods, and 4 outfits" width="100%" />
 
 | State | Trigger | What you see |
 |---|---|---|
@@ -22,6 +22,7 @@ no canvas, no animation library, and no per-frame JavaScript.
 | `work` | the turn runs | floating, blinking naturally, hair and tail swaying, bubbles and notes rising |
 | `wait` | the turn needs something from you | raised hand, a "?" bubble rocking, depth timer paused |
 | `cheer` | the turn just ended | joyful `> <` eyes, laughing mouth, raised arms, sparkles and notes (2.8 s) |
+| `doze` | right after `cheer` | sleepy settle easing back into idle rest (0.62 s) |
 | `pet` | you click her | happy hop, `^ ^` eyes, `ω` smile, hearts, sparkles, rapid-click combos (0.72 s) |
 
 `wake` chains into `work` or `wait`; `cheer` eases through a brief `doze` settle (0.62 s) back to `sleep`.
@@ -47,7 +48,8 @@ no canvas, no animation library, and no per-frame JavaScript.
 - **100 m rice bowl gag & Big Fat Fish mode**: once a turn reaches **`−100 m`**,
   a steaming rice bowl pops up beside her (and refills every `+30 m` / 60 s).
   Click it to feed her and watch her open a comedically giant 10× anime mouth
-  with `> <` eyes, hearts, sparkles, and a playful munch cue (if sound is on).
+  with half-lidded eyes, raised blush, flying rice grains, hearts/sparkles, and
+  a playful munch cue (if sound is on).
   Feed **3 bowls** in the same session to trigger **Big Fat Fish** mode: a
   round, chunky whale-maid belly, stretched apron emblem, puffy mochi cheeks,
   a stray rice grain on her cheek, and a soft `bwoomp` cue (`15 s` auto-digest
@@ -138,8 +140,12 @@ plugin_manager set_bundle  target = <bundle id>  enabled = false
 - **Position**: `order` in `src/plugin.js` (`0` = activity, `1` = usage,
   `5` = DeepSeek Chan).
 - **Size**: the SVG `width` / `height` (`96`) in `src/svg.js`.
-- **State durations**: `WAKE_MS`, `CHEER_MS`, `PET_MS`, `NOTICE_MS` in
-  `src/constants.js`; keep durations aligned with `src/styles.js`.
+- **Automatic EN/FR language**: detects the active DSH locale, `<html lang>`,
+  and `navigator.languages` (including regional tags like `fr-FR` and `en-US`)
+  so UI labels, tooltips, and chips match your language automatically.
+- **State durations**: `WAKE_MS`, `CHEER_MS`, `DOZE_MS`, `PET_MS`, `EAT_MS`,
+  `FAT_MS`, `FX_MS`, `NOTICE_MS` in `src/constants.js`; keep durations aligned
+  with `src/styles.js`.
 - **Palette**: the `--chan-*` CSS custom properties in `src/styles.js` (default
   `navy` plus `abyss`, `ice`, and `sakura`).
 - **Copy**: the `EN` / `FR` dictionaries in `src/constants.js`, and plugin
