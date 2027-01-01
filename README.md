@@ -1,6 +1,7 @@
-# DeepSeek Chan
+# <img src="icon.svg" width="40" height="40" alt="DeepSeek Chan" align="absmiddle" /> DeepSeek Chan
 
 [![CI](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml/badge.svg)](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Falioro/dsh-deepseek-chan)](https://github.com/Falioro/dsh-deepseek-chan/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 A chibi whale-maid who lives under the composer. Her mood follows the session
@@ -12,7 +13,7 @@ no canvas, no animation library, and no per-frame JavaScript.
 
 [Lire ce README en français](README.fr.md)
 
-<img width="490" height="366" alt="dsh-chan-demo" src="https://github.com/user-attachments/assets/4ea5331d-4140-4a26-ab20-7f27bee06960" />
+<img src="assets/preview.png" alt="DeepSeek Chan v1.1.0 preview — DSH composer dock, 6 moods, and 4 outfits" width="100%" />
 
 | State | Trigger | What you see |
 |---|---|---|
@@ -168,6 +169,7 @@ npm run check        # syntax checks + build:check + npm test
 | `cordis.patch.yml` | the insert row |
 | `locale/*.json` | plugin title and description per language |
 | `icon.svg` | plugin icon |
+| `assets/preview.png` | shared EN/FR README product preview |
 
 ## Future ideas
 

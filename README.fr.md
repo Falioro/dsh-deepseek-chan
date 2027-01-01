@@ -1,6 +1,7 @@
-# DeepSeek Chan
+# <img src="icon.svg" width="40" height="40" alt="DeepSeek Chan" align="absmiddle" /> DeepSeek Chan
 
 [![CI](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml/badge.svg)](https://github.com/Falioro/dsh-deepseek-chan/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Falioro/dsh-deepseek-chan)](https://github.com/Falioro/dsh-deepseek-chan/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 DeepSeek Chan, la chibi baleine-maid, vit sous le compositeur. Son humeur suit
@@ -14,7 +15,7 @@ frame.
 
 [Read this README in English](README.md)
 
-<img width="490" height="366" alt="dsh-chan-demo" src="https://github.com/user-attachments/assets/87ba08b4-23b0-466e-8c8c-c9d070ca572c" />
+<img src="assets/preview.png" alt="Aperçu DeepSeek Chan v1.1.0 — dock DSH, 6 humeurs et 4 tenues" width="100%" />
 
 | État | Déclencheur | Ce qu'on voit |
 |---|---|---|
@@ -173,6 +174,7 @@ npm run check        # vérifs syntaxe + build:check + npm test
 | `cordis.patch.yml` | la ligne d'insertion |
 | `locale/*.json` | titre et description du plugin par langue |
 | `icon.svg` | l'icône du plugin |
+| `assets/preview.png` | aperçu produit partagé EN/FR des README |
 
 ## Pistes futures
 
